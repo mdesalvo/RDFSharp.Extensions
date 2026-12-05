@@ -79,7 +79,7 @@ namespace RDFSharp.Extensions.AzureTable
         #region Ctors
 
         /// <summary>
-        /// Builds an empty entity
+        /// Builds an empty entity that the table client fills field by field
         /// </summary>
         public RDFAzureTableQuadruple() { }
 
@@ -89,15 +89,21 @@ namespace RDFSharp.Extensions.AzureTable
         public RDFAzureTableQuadruple(RDFQuadruple quadruple)
         {
             #region Guards
+            //An entity cannot be built from a missing quadruple
             if (quadruple == null)
                 throw new RDFStoreException("Cannot create Azure Table quadruple because given \"quadruple\" parameter is null");
             #endregion
 
+            //The quadruple hash is the row key: the same quadruple always lands on the same entity
             RowKey = quadruple.QuadrupleID.ToString(CultureInfo.InvariantCulture);
+
+            //Terms are stored in the textual form that the core quadruple parser reads back
             C = quadruple.Context.ToString();
             S = quadruple.Subject.ToString();
             P = quadruple.Predicate.ToString();
             O = quadruple.Object.ToString();
+
+            //The flavor is stored as its number so that the object text can be read back as a resource or a literal
             F = (int)quadruple.TripleFlavor;
         }
 

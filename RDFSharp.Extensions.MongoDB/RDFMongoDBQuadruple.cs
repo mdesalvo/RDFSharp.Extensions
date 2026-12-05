@@ -64,7 +64,7 @@ namespace RDFSharp.Extensions.MongoDB
 
         #region Ctors
         /// <summary>
-        /// Builds an empty document
+        /// Builds an empty document that the MongoDB deserializer fills field by field
         /// </summary>
         public RDFMongoDBQuadruple() { }
 
@@ -74,12 +74,18 @@ namespace RDFSharp.Extensions.MongoDB
         public RDFMongoDBQuadruple(RDFQuadruple quadruple)
         {
             #region Guards
+            //A document cannot be built from a missing quadruple
             if (quadruple == null)
                 throw new RDFStoreException("Cannot create MongoDB quadruple because given \"quadruple\" parameter is null");
             #endregion
 
+            //The quadruple hash is the document key: the same quadruple always lands on the same document
             QuadrupleID = quadruple.QuadrupleID;
+
+            //The flavor is stored as its number so that the object text can be read back as a resource or a literal
             TripleFlavor = (int)quadruple.TripleFlavor;
+
+            //Terms are stored in the textual form that the core quadruple parser reads back
             Context = quadruple.Context.ToString();
             Subject = quadruple.Subject.ToString();
             Predicate = quadruple.Predicate.ToString();
