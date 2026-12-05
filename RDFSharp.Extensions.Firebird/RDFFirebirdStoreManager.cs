@@ -121,7 +121,7 @@ namespace RDFSharp.Extensions.Firebird
                 using (FbCommand command = new FbCommand("SELECT COUNT(*) FROM RDB$RELATIONS WHERE RDB$RELATION_NAME = @TableName AND RDB$SYSTEM_FLAG = 0", connection))
                 {
                     //Firebird stores unquoted identifiers in upper case
-                    command.Parameters.AddWithValue("@TableName", tableName.ToUpper());
+                    command.Parameters.AddWithValue("@TableName", tableName.ToUpperInvariant());
 
                     //The scalar is the number of tables matching the name
                     object tableCount = await command.ExecuteScalarAsync();
@@ -142,30 +142,29 @@ namespace RDFSharp.Extensions.Firebird
         /// </summary>
         private async Task CreateQuadruplesTableAsync(FbConnection connection)
         {
-            //The table keeps the RDF terms in the plain columns and their hashes in the ID columns used for lookups
-            FbCommand createCommand = new FbCommand("CREATE TABLE Quadruples (QuadrupleID BIGINT NOT NULL PRIMARY KEY, TripleFlavor INTEGER NOT NULL, Context VARCHAR(1000) NOT NULL, ContextID BIGINT NOT NULL, Subject VARCHAR(1000) NOT NULL, SubjectID BIGINT NOT NULL, Predicate VARCHAR(1000) NOT NULL, PredicateID BIGINT NOT NULL, Object VARCHAR(1000) NOT NULL, ObjectID BIGINT NOT NULL)", connection) { CommandTimeout = 120 };
-
-            //Firebird accepts one DDL statement per execution so the table and each index get their own command text
-            await createCommand.ExecuteNonQueryAsync();
-            createCommand.CommandText = "CREATE UNIQUE INDEX IDX_QuadrupleID_UNIQUE ON Quadruples(QuadrupleID)";
-            await createCommand.ExecuteNonQueryAsync();
-            createCommand.CommandText = "CREATE INDEX IDX_ContextID ON Quadruples(ContextID)";
-            await createCommand.ExecuteNonQueryAsync();
-            createCommand.CommandText = "CREATE INDEX IDX_SubjectID ON Quadruples(SubjectID)";
-            await createCommand.ExecuteNonQueryAsync();
-            createCommand.CommandText = "CREATE INDEX IDX_PredicateID ON Quadruples(PredicateID)";
-            await createCommand.ExecuteNonQueryAsync();
-            createCommand.CommandText = "CREATE INDEX IDX_ObjectID ON Quadruples(ObjectID,TripleFlavor)";
-            await createCommand.ExecuteNonQueryAsync();
-            createCommand.CommandText = "CREATE INDEX IDX_SubjectID_PredicateID ON Quadruples(SubjectID,PredicateID)";
-            await createCommand.ExecuteNonQueryAsync();
-            createCommand.CommandText = "CREATE INDEX IDX_SubjectID_ObjectID ON Quadruples(SubjectID,ObjectID,TripleFlavor)";
-            await createCommand.ExecuteNonQueryAsync();
-            createCommand.CommandText = "CREATE INDEX IDX_PredicateID_ObjectID ON Quadruples(PredicateID,ObjectID,TripleFlavor)";
-            await createCommand.ExecuteNonQueryAsync();
-
-            //The command is released once the whole schema is in place
-            createCommand.Dispose();
+            //The command is released even when one of the statements fails and leaves the schema half built
+            using (FbCommand createCommand = new FbCommand("CREATE TABLE Quadruples (QuadrupleID BIGINT NOT NULL PRIMARY KEY, TripleFlavor INTEGER NOT NULL, Context VARCHAR(1000) NOT NULL, ContextID BIGINT NOT NULL, Subject VARCHAR(1000) NOT NULL, SubjectID BIGINT NOT NULL, Predicate VARCHAR(1000) NOT NULL, PredicateID BIGINT NOT NULL, Object VARCHAR(1000) NOT NULL, ObjectID BIGINT NOT NULL)", connection) { CommandTimeout = 120 })
+            {
+                //The table keeps the RDF terms in the plain columns and their hashes in the ID columns used for lookups:
+                //Firebird accepts one DDL statement per execution so the table and each index get their own command text
+                await createCommand.ExecuteNonQueryAsync();
+                createCommand.CommandText = "CREATE UNIQUE INDEX IDX_QuadrupleID_UNIQUE ON Quadruples(QuadrupleID)";
+                await createCommand.ExecuteNonQueryAsync();
+                createCommand.CommandText = "CREATE INDEX IDX_ContextID ON Quadruples(ContextID)";
+                await createCommand.ExecuteNonQueryAsync();
+                createCommand.CommandText = "CREATE INDEX IDX_SubjectID ON Quadruples(SubjectID)";
+                await createCommand.ExecuteNonQueryAsync();
+                createCommand.CommandText = "CREATE INDEX IDX_PredicateID ON Quadruples(PredicateID)";
+                await createCommand.ExecuteNonQueryAsync();
+                createCommand.CommandText = "CREATE INDEX IDX_ObjectID ON Quadruples(ObjectID,TripleFlavor)";
+                await createCommand.ExecuteNonQueryAsync();
+                createCommand.CommandText = "CREATE INDEX IDX_SubjectID_PredicateID ON Quadruples(SubjectID,PredicateID)";
+                await createCommand.ExecuteNonQueryAsync();
+                createCommand.CommandText = "CREATE INDEX IDX_SubjectID_ObjectID ON Quadruples(SubjectID,ObjectID,TripleFlavor)";
+                await createCommand.ExecuteNonQueryAsync();
+                createCommand.CommandText = "CREATE INDEX IDX_PredicateID_ObjectID ON Quadruples(PredicateID,ObjectID,TripleFlavor)";
+                await createCommand.ExecuteNonQueryAsync();
+            }
         }
     }
 }
