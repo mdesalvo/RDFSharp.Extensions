@@ -137,6 +137,9 @@ namespace RDFSharp.Extensions.Neo4j
             }
             catch (Exception ex)
             {
+                //The half-built store never reaches the caller, so nobody else could ever release its driver
+                Driver.Dispose();
+
                 //Callers of the store only deal with store errors
                 throw new RDFStoreException("Cannot connect to Neo4j store because: " + ex.Message, ex);
             }

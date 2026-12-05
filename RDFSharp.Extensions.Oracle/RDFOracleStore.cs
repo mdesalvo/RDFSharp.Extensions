@@ -38,13 +38,13 @@ namespace RDFSharp.Extensions.Oracle
         /// Count of the Oracle database quadruples (-1 in case of errors)
         /// </summary>
         public override long QuadruplesCount
-            => GetQuadruplesCount();
+            => GetQuadruplesCountAsync().GetAwaiter().GetResult();
 
         /// <summary>
         /// Asynchronous count of the Oracle database quadruples (-1 in case of errors)
         /// </summary>
         public override Task<long> QuadruplesCountAsync
-            => Task.Run(GetQuadruplesCount);
+            => GetQuadruplesCountAsync();
 
         /// <summary>
         /// Connection string from which every operation opens its own pooled connection
@@ -163,6 +163,12 @@ namespace RDFSharp.Extensions.Oracle
         /// Merges the given graph into the store
         /// </summary>
         public override RDFStore MergeGraph(RDFGraph graph)
+            => MergeGraphAsync(graph).GetAwaiter().GetResult();
+
+        /// <summary>
+        /// Asynchronously merges the given graph into the store
+        /// </summary>
+        public override async Task<RDFStore> MergeGraphAsync(RDFGraph graph)
         {
             //A null graph has nothing to merge so the store is returned untouched
             if (graph != null)
@@ -178,7 +184,7 @@ namespace RDFSharp.Extensions.Oracle
                 try
                 {
                     //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-                    connection.Open();
+                    await connection.OpenAsync();
 
                     //The insert is qualified with the schema owner since the table lives in the schema of the connecting user
                     using (OracleCommand insertCommand = new OracleCommand(
@@ -198,10 +204,18 @@ namespace RDFSharp.Extensions.Oracle
                         insertCommand.Parameters.Add(new OracleParameter("OBJID", OracleDbType.Int64));
 
                         //Preparing once lets Oracle parse the insert a single time for the whole graph
+#if NET8_0_OR_GREATER
+                        await insertCommand.PrepareAsync();
+#else
                         insertCommand.Prepare();
+#endif
 
                         //All the inserts of the graph commit together or not at all
+#if NET8_0_OR_GREATER
+                        transaction = (OracleTransaction)await connection.BeginTransactionAsync();
+#else
                         transaction = connection.BeginTransaction();
+#endif
 
                         //The command must run inside the transaction or its inserts would commit on their own
                         insertCommand.Transaction = transaction;
@@ -224,7 +238,7 @@ namespace RDFSharp.Extensions.Oracle
                             //even under concurrent adds (Oracle rolls back only the failed statement so the transaction goes on)
                             try
                             {
-                                insertCommand.ExecuteNonQuery();
+                                await insertCommand.ExecuteNonQueryAsync();
                             }
                             catch (OracleException ex) when (ex.Number == 1)
                             {
@@ -233,14 +247,23 @@ namespace RDFSharp.Extensions.Oracle
                         }
 
                         //The graph becomes visible to other readers only when every triple went through
+#if NET8_0_OR_GREATER
+                        await transaction.CommitAsync();
+#else
                         transaction.Commit();
+#endif
                     }
                 }
                 catch (Exception ex)
                 {
                     //No transaction exists when the failure happened before it began
                     //A failing triple must not leave a partially merged graph behind
+#if NET8_0_OR_GREATER
+                    if (transaction != null)
+                        await transaction.RollbackAsync();
+#else
                     transaction?.Rollback();
+#endif
 
                     //Callers of the store only have to deal with its own exception type
                     throw new RDFStoreException("Cannot insert data into Oracle store because: " + ex.Message, ex);
@@ -248,7 +271,11 @@ namespace RDFSharp.Extensions.Oracle
                 finally
                 {
                     //The connection goes back to the pool on both the success and the failure path
+#if NET8_0_OR_GREATER
+                    await connection.CloseAsync();
+#else
                     connection.Close();
+#endif
                     connection.Dispose();
                 }
             }
@@ -258,15 +285,15 @@ namespace RDFSharp.Extensions.Oracle
         }
 
         /// <summary>
-        /// Asynchronously merges the given graph into the store
-        /// </summary>
-        public override Task<RDFStore> MergeGraphAsync(RDFGraph graph)
-            => Task.Run(() => MergeGraph(graph));
-
-        /// <summary>
         /// Adds the given quadruple to the store
         /// </summary>
         public override RDFStore AddQuadruple(RDFQuadruple quadruple)
+            => AddQuadrupleAsync(quadruple).GetAwaiter().GetResult();
+
+        /// <summary>
+        /// Asynchronously adds the given quadruple to the store
+        /// </summary>
+        public override async Task<RDFStore> AddQuadrupleAsync(RDFQuadruple quadruple)
         {
             //A null quadruple has nothing to add so the store is returned untouched
             if (quadruple != null)
@@ -279,7 +306,7 @@ namespace RDFSharp.Extensions.Oracle
                 try
                 {
                     //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-                    connection.Open();
+                    await connection.OpenAsync();
 
                     //The insert is qualified with the schema owner since the table lives in the schema of the connecting user
                     using (OracleCommand insertCommand = new OracleCommand(
@@ -311,10 +338,18 @@ namespace RDFSharp.Extensions.Oracle
                         insertCommand.Parameters["OBJID"].Value = quadruple.Object.PatternMemberID;
 
                         //Preparing lets Oracle validate the typed parameters before the data is written
+#if NET8_0_OR_GREATER
+                        await insertCommand.PrepareAsync();
+#else
                         insertCommand.Prepare();
+#endif
 
                         //The insert runs as a single unit of work
+#if NET8_0_OR_GREATER
+                        transaction = (OracleTransaction)await connection.BeginTransactionAsync();
+#else
                         transaction = connection.BeginTransaction();
+#endif
 
                         //The command must run inside the transaction or its insert would commit on its own
                         insertCommand.Transaction = transaction;
@@ -323,7 +358,7 @@ namespace RDFSharp.Extensions.Oracle
                         //even under concurrent adds (Oracle rolls back only the failed statement so the transaction goes on)
                         try
                         {
-                            insertCommand.ExecuteNonQuery();
+                            await insertCommand.ExecuteNonQueryAsync();
                         }
                         catch (OracleException ex) when (ex.Number == 1)
                         {
@@ -331,14 +366,23 @@ namespace RDFSharp.Extensions.Oracle
                         }
 
                         //The quadruple becomes visible to other readers only once the insert succeeded
+#if NET8_0_OR_GREATER
+                        await transaction.CommitAsync();
+#else
                         transaction.Commit();
+#endif
                     }
                 }
                 catch (Exception ex)
                 {
                     //No transaction exists when the failure happened before it began
                     //A failing insert must not leave locks held on the table
+#if NET8_0_OR_GREATER
+                    if (transaction != null)
+                        await transaction.RollbackAsync();
+#else
                     transaction?.Rollback();
+#endif
 
                     //Callers of the store only have to deal with its own exception type
                     throw new RDFStoreException("Cannot insert data into Oracle store because: " + ex.Message, ex);
@@ -346,7 +390,11 @@ namespace RDFSharp.Extensions.Oracle
                 finally
                 {
                     //The connection goes back to the pool on both the success and the failure path
+#if NET8_0_OR_GREATER
+                    await connection.CloseAsync();
+#else
                     connection.Close();
+#endif
                     connection.Dispose();
                 }
             }
@@ -355,11 +403,6 @@ namespace RDFSharp.Extensions.Oracle
             return this;
         }
 
-        /// <summary>
-        /// Asynchronously adds the given quadruple to the store
-        /// </summary>
-        public override Task<RDFStore> AddQuadrupleAsync(RDFQuadruple quadruple)
-            => Task.Run(() => AddQuadruple(quadruple));
         #endregion
 
         #region Remove
@@ -367,6 +410,12 @@ namespace RDFSharp.Extensions.Oracle
         /// Removes the given quadruple from the store
         /// </summary>
         public override RDFStore RemoveQuadruple(RDFQuadruple quadruple)
+            => RemoveQuadrupleAsync(quadruple).GetAwaiter().GetResult();
+
+        /// <summary>
+        /// Asynchronously removes the given quadruple from the store
+        /// </summary>
+        public override async Task<RDFStore> RemoveQuadrupleAsync(RDFQuadruple quadruple)
         {
             //A null quadruple has nothing to remove so the store is returned untouched
             if (quadruple != null)
@@ -379,7 +428,7 @@ namespace RDFSharp.Extensions.Oracle
                 try
                 {
                     //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-                    connection.Open();
+                    await connection.OpenAsync();
 
                     //The quadruple is addressed by its unique hash which is the primary key of the table
                     using (OracleCommand deleteCommand = new OracleCommand($"DELETE FROM {ConnectionBuilder.UserID}.QUADRUPLES WHERE QUADRUPLEID = :QID", connection) { CommandTimeout = Options.DeleteTimeout })
@@ -389,26 +438,43 @@ namespace RDFSharp.Extensions.Oracle
                         deleteCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
 
                         //Preparing lets Oracle validate the typed parameter before the data is touched
+#if NET8_0_OR_GREATER
+                        await deleteCommand.PrepareAsync();
+#else
                         deleteCommand.Prepare();
+#endif
 
                         //The delete runs as a single unit of work
+#if NET8_0_OR_GREATER
+                        transaction = (OracleTransaction)await connection.BeginTransactionAsync();
+#else
                         transaction = connection.BeginTransaction();
+#endif
 
                         //The command must run inside the transaction or its delete would commit on its own
                         deleteCommand.Transaction = transaction;
 
                         //Removing a quadruple that is not stored is not an error
-                        deleteCommand.ExecuteNonQuery();
+                        await deleteCommand.ExecuteNonQueryAsync();
 
                         //The removal becomes visible to other readers only once the delete succeeded
+#if NET8_0_OR_GREATER
+                        await transaction.CommitAsync();
+#else
                         transaction.Commit();
+#endif
                     }
                 }
                 catch (Exception ex)
                 {
                     //No transaction exists when the failure happened before it began
                     //A failing delete must not leave locks held on the table
+#if NET8_0_OR_GREATER
+                    if (transaction != null)
+                        await transaction.RollbackAsync();
+#else
                     transaction?.Rollback();
+#endif
 
                     //Callers of the store only have to deal with its own exception type
                     throw new RDFStoreException("Cannot delete data from Oracle store because: " + ex.Message, ex);
@@ -416,7 +482,11 @@ namespace RDFSharp.Extensions.Oracle
                 finally
                 {
                     //The connection goes back to the pool on both the success and the failure path
+#if NET8_0_OR_GREATER
+                    await connection.CloseAsync();
+#else
                     connection.Close();
+#endif
                     connection.Dispose();
                 }
             }
@@ -426,15 +496,15 @@ namespace RDFSharp.Extensions.Oracle
         }
 
         /// <summary>
-        /// Asynchronously removes the given quadruple from the store
-        /// </summary>
-        public override Task<RDFStore> RemoveQuadrupleAsync(RDFQuadruple quadruple)
-            => Task.Run(() => RemoveQuadruple(quadruple));
-
-        /// <summary>
         /// Removes the quadruples which satisfy the given CSPOL accessors (null values act as wildcards and Object and Literal are mutually exclusive)
         /// </summary>
         public override RDFStore RemoveQuadruples(RDFContext c=null, RDFResource s=null, RDFResource p=null, RDFResource o=null, RDFLiteral l=null)
+            => RemoveQuadruplesAsync(c, s, p, o, l).GetAwaiter().GetResult();
+
+        /// <summary>
+        /// Asynchronously removes the quadruples which satisfy the given CSPOL accessors (null values act as wildcards and Object and Literal are mutually exclusive)
+        /// </summary>
+        public override async Task<RDFStore> RemoveQuadruplesAsync(RDFContext c=null, RDFResource s=null, RDFResource p=null, RDFResource o=null, RDFLiteral l=null)
         {
             #region Guards
             //An object and a literal would both claim the object position of the quadruple
@@ -450,7 +520,7 @@ namespace RDFSharp.Extensions.Oracle
             try
             {
                 //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-                connection.Open();
+                await connection.OpenAsync();
 
                 //The command text and parameters depend on which CSPOL accessors are given
                 using (OracleCommand deleteCommand = new OracleCommand { Connection = connection, CommandTimeout = Options.DeleteTimeout })
@@ -459,26 +529,43 @@ namespace RDFSharp.Extensions.Oracle
                     PrepareSelectDeleteCommand(deleteCommand, $"DELETE FROM {ConnectionBuilder.UserID}.QUADRUPLES", c, s, p, o, l);
 
                     //Preparing lets Oracle validate the typed parameters before the data is touched
+#if NET8_0_OR_GREATER
+                    await deleteCommand.PrepareAsync();
+#else
                     deleteCommand.Prepare();
+#endif
 
                     //The delete runs as a single unit of work
+#if NET8_0_OR_GREATER
+                    transaction = (OracleTransaction)await connection.BeginTransactionAsync();
+#else
                     transaction = connection.BeginTransaction();
+#endif
 
                     //The command must run inside the transaction or its delete would commit on its own
                     deleteCommand.Transaction = transaction;
 
                     //Removing nothing when no quadruple matches is not an error
-                    deleteCommand.ExecuteNonQuery();
+                    await deleteCommand.ExecuteNonQueryAsync();
 
                     //The removal becomes visible to other readers only once the delete succeeded
+#if NET8_0_OR_GREATER
+                    await transaction.CommitAsync();
+#else
                     transaction.Commit();
+#endif
                 }
             }
             catch (Exception ex)
             {
                 //No transaction exists when the failure happened before it began
                 //A failing delete must not leave locks held on the table
+#if NET8_0_OR_GREATER
+                if (transaction != null)
+                    await transaction.RollbackAsync();
+#else
                 transaction?.Rollback();
+#endif
 
                 //Callers of the store only have to deal with its own exception type
                 throw new RDFStoreException("Cannot delete data from Oracle store because: " + ex.Message, ex);
@@ -486,7 +573,11 @@ namespace RDFSharp.Extensions.Oracle
             finally
             {
                 //The connection goes back to the pool on both the success and the failure path
+#if NET8_0_OR_GREATER
+                await connection.CloseAsync();
+#else
                 connection.Close();
+#endif
                 connection.Dispose();
             }
 
@@ -495,15 +586,15 @@ namespace RDFSharp.Extensions.Oracle
         }
 
         /// <summary>
-        /// Asynchronously removes the quadruples which satisfy the given CSPOL accessors (null values act as wildcards and Object and Literal are mutually exclusive)
-        /// </summary>
-        public override Task<RDFStore> RemoveQuadruplesAsync(RDFContext c=null, RDFResource s=null, RDFResource p=null, RDFResource o=null, RDFLiteral l=null)
-            => Task.Run(() => RemoveQuadruples(c,s,p,o,l));
-
-        /// <summary>
         /// Clears the quadruples of the store
         /// </summary>
         public override void ClearQuadruples()
+            => ClearQuadruplesAsync().GetAwaiter().GetResult();
+
+        /// <summary>
+        /// Asynchronously clears the quadruples of the store
+        /// </summary>
+        public override async Task ClearQuadruplesAsync()
         {
             //A dedicated connection per call lets concurrent callers share the store safely
             OracleConnection connection = new OracleConnection(ConnectionString);
@@ -513,32 +604,49 @@ namespace RDFSharp.Extensions.Oracle
             try
             {
                 //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-                connection.Open();
+                await connection.OpenAsync();
 
                 //The delete has no WHERE clause because every quadruple of every context must go
                 using (OracleCommand deleteCommand = new OracleCommand($"DELETE FROM {ConnectionBuilder.UserID}.QUADRUPLES", connection) { CommandTimeout = Options.DeleteTimeout })
                 {
                     //Preparing lets Oracle validate the statement before the data is touched
+#if NET8_0_OR_GREATER
+                    await deleteCommand.PrepareAsync();
+#else
                     deleteCommand.Prepare();
+#endif
 
                     //The store is emptied entirely or left as it was
+#if NET8_0_OR_GREATER
+                    transaction = (OracleTransaction)await connection.BeginTransactionAsync();
+#else
                     transaction = connection.BeginTransaction();
+#endif
 
                     //The command must run inside the transaction or its delete would commit on its own
                     deleteCommand.Transaction = transaction;
 
                     //Clearing an already empty store is not an error
-                    deleteCommand.ExecuteNonQuery();
+                    await deleteCommand.ExecuteNonQueryAsync();
 
                     //The emptied store becomes visible to other readers only once the delete succeeded
+#if NET8_0_OR_GREATER
+                    await transaction.CommitAsync();
+#else
                     transaction.Commit();
+#endif
                 }
             }
             catch (Exception ex)
             {
                 //No transaction exists when the failure happened before it began
                 //A failing delete must not leave locks held on the table
+#if NET8_0_OR_GREATER
+                if (transaction != null)
+                    await transaction.RollbackAsync();
+#else
                 transaction?.Rollback();
+#endif
 
                 //Callers of the store only have to deal with its own exception type
                 throw new RDFStoreException("Cannot delete data from Oracle store because: " + ex.Message, ex);
@@ -546,16 +654,15 @@ namespace RDFSharp.Extensions.Oracle
             finally
             {
                 //The connection goes back to the pool on both the success and the failure path
+#if NET8_0_OR_GREATER
+                await connection.CloseAsync();
+#else
                 connection.Close();
+#endif
                 connection.Dispose();
             }
         }
 
-        /// <summary>
-        /// Asynchronously clears the quadruples of the store
-        /// </summary>
-        public override Task ClearQuadruplesAsync()
-            => Task.Run(ClearQuadruples);
         #endregion
 
         #region Select
@@ -563,6 +670,12 @@ namespace RDFSharp.Extensions.Oracle
         /// Checks if the given quadruple is found in the store
         /// </summary>
         public override bool ContainsQuadruple(RDFQuadruple quadruple)
+            => ContainsQuadrupleAsync(quadruple).GetAwaiter().GetResult();
+
+        /// <summary>
+        /// Asynchronously checks if the given quadruple is found in the store
+        /// </summary>
+        public override async Task<bool> ContainsQuadrupleAsync(RDFQuadruple quadruple)
         {
             //A null quadruple can never be stored so no round trip to the database is needed
             if (quadruple == null)
@@ -573,7 +686,7 @@ namespace RDFSharp.Extensions.Oracle
             try
             {
                 //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-                connection.Open();
+                await connection.OpenAsync();
 
                 //EXISTS lets Oracle stop at the first match instead of counting rows
                 using (OracleCommand selectCommand = new OracleCommand($"SELECT CASE WHEN EXISTS (SELECT 1 FROM {ConnectionBuilder.UserID}.QUADRUPLES WHERE QUADRUPLEID = :QID) THEN 1 ELSE 0 END FROM DUAL", connection) { CommandTimeout = Options.SelectTimeout })
@@ -583,10 +696,14 @@ namespace RDFSharp.Extensions.Oracle
                     selectCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
 
                     //Preparing lets Oracle validate the typed parameter before the lookup
+#if NET8_0_OR_GREATER
+                    await selectCommand.PrepareAsync();
+#else
                     selectCommand.Prepare();
+#endif
 
                     //The scalar is 1 when the quadruple exists and 0 otherwise
-                    int matchingQuadruplesCount = int.Parse(selectCommand.ExecuteScalar().ToString());
+                    int matchingQuadruplesCount = int.Parse((await selectCommand.ExecuteScalarAsync()).ToString());
 
                     return matchingQuadruplesCount == 1;
                 }
@@ -599,22 +716,27 @@ namespace RDFSharp.Extensions.Oracle
             finally
             {
                 //The connection goes back to the pool on both the success and the failure path
+#if NET8_0_OR_GREATER
+                await connection.CloseAsync();
+#else
                 connection.Close();
+#endif
                 connection.Dispose();
             }
         }
-
-        /// <summary>
-        /// Asynchronously checks if the given quadruple is found in the store
-        /// </summary>
-        public override Task<bool> ContainsQuadrupleAsync(RDFQuadruple quadruple)
-            => Task.Run(() => ContainsQuadruple(quadruple));
 
         /// <summary>
         /// Selects the quadruples which satisfy the given CSPOL accessors (null values act as wildcards and Object and Literal are mutually exclusive)
         /// </summary>
         /// <exception cref="RDFStoreException"></exception>
         public override List<RDFQuadruple> SelectQuadruples(RDFContext c=null, RDFResource s=null, RDFResource p=null, RDFResource o=null, RDFLiteral l=null)
+            => SelectQuadruplesAsync(c, s, p, o, l).GetAwaiter().GetResult();
+
+        /// <summary>
+        /// Asynchronously selects the quadruples which satisfy the given CSPOL accessors (null values act as wildcards and Object and Literal are mutually exclusive)
+        /// </summary>
+        /// <exception cref="RDFStoreException"></exception>
+        public override async Task<List<RDFQuadruple>> SelectQuadruplesAsync(RDFContext c=null, RDFResource s=null, RDFResource p=null, RDFResource o=null, RDFLiteral l=null)
         {
             #region Guards
             //An object and a literal would both claim the object position of the quadruple
@@ -630,7 +752,7 @@ namespace RDFSharp.Extensions.Oracle
             try
             {
                 //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-                connection.Open();
+                await connection.OpenAsync();
 
                 //The command text and parameters depend on which CSPOL accessors are given
                 using (OracleCommand selectCommand = new OracleCommand { Connection = connection, CommandTimeout = Options.SelectTimeout })
@@ -639,7 +761,7 @@ namespace RDFSharp.Extensions.Oracle
                     PrepareSelectDeleteCommand(selectCommand, $"SELECT TRIPLEFLAVOR, CONTEXT, SUBJECT, PREDICATE, OBJECT FROM {ConnectionBuilder.UserID}.QUADRUPLES", c, s, p, o, l);
 
                     //The reader streams the matching rows without loading them all in memory first
-                    using (OracleDataReader quadruplesReader = selectCommand.ExecuteReader(CommandBehavior.Default))
+                    using (OracleDataReader quadruplesReader = (OracleDataReader)await selectCommand.ExecuteReaderAsync(CommandBehavior.Default))
                     {
                         //Every row is turned back into the RDF quadruple it was stored from
                         while (quadruplesReader.Read())
@@ -655,7 +777,11 @@ namespace RDFSharp.Extensions.Oracle
             finally
             {
                 //The connection goes back to the pool on both the success and the failure path
+#if NET8_0_OR_GREATER
+                await connection.CloseAsync();
+#else
                 connection.Close();
+#endif
                 connection.Dispose();
             }
 
@@ -663,30 +789,22 @@ namespace RDFSharp.Extensions.Oracle
         }
 
         /// <summary>
-        /// Asynchronously selects the quadruples which satisfy the given CSPOL accessors (null values act as wildcards and Object and Literal are mutually exclusive)
+        /// Asynchronously counts the Oracle database quadruples
         /// </summary>
-        /// <exception cref="RDFStoreException"></exception>
-        public override Task<List<RDFQuadruple>> SelectQuadruplesAsync(RDFContext c = null, RDFResource s = null,
-            RDFResource p = null, RDFResource o = null, RDFLiteral l = null)
-            => Task.Run(() => SelectQuadruples(c,s,p,o,l));
-
-        /// <summary>
-        /// Counts the Oracle database quadruples
-        /// </summary>
-        private long GetQuadruplesCount()
+        private async Task<long> GetQuadruplesCountAsync()
         {
             //A dedicated connection per call lets concurrent callers share the store safely
             OracleConnection connection = new OracleConnection(ConnectionString);
             try
             {
                 //The connection is opened inside the try so that an unreachable server is reported as -1
-                connection.Open();
+                await connection.OpenAsync();
 
                 //The count spans every context since the store is a single table of quadruples
                 using (OracleCommand selectCommand = new OracleCommand($"SELECT COUNT(*) FROM {ConnectionBuilder.UserID}.QUADRUPLES", connection) { CommandTimeout = Options.SelectTimeout })
                 {
                     //The scalar is the number of rows of the Quadruples table
-                    long quadruplesCount = long.Parse(selectCommand.ExecuteScalar().ToString());
+                    long quadruplesCount = long.Parse((await selectCommand.ExecuteScalarAsync()).ToString());
 
                     return quadruplesCount;
                 }
@@ -698,7 +816,11 @@ namespace RDFSharp.Extensions.Oracle
             finally
             {
                 //The connection goes back to the pool on both the success and the failure path
+#if NET8_0_OR_GREATER
+                await connection.CloseAsync();
+#else
                 connection.Close();
+#endif
                 connection.Dispose();
             }
         }
@@ -706,34 +828,34 @@ namespace RDFSharp.Extensions.Oracle
 
         #region Optimize
         /// <summary>
-        /// Optimizes "Quadruples" table of Oracle store
+        /// Asynchronously optimizes "Quadruples" table of Oracle store
         /// </summary>
-        public void Optimize()
+        public async Task OptimizeAsync()
         {
             //A dedicated connection per call lets concurrent callers share the store safely
             OracleConnection connection = new OracleConnection(ConnectionString);
             try
             {
                 //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-                connection.Open();
+                await connection.OpenAsync();
 
                 //Rebuilding the indexes restores their efficiency after many inserts and deletes
                 using (OracleCommand optimizeCommand = new OracleCommand($"ALTER INDEX {ConnectionBuilder.UserID}.IDX_CONTEXTID REBUILD", connection))
                 {
                     //Oracle accepts one statement per execution so each index is rebuilt by its own command text
-                    optimizeCommand.ExecuteNonQuery();
+                    await optimizeCommand.ExecuteNonQueryAsync();
                     optimizeCommand.CommandText = $"ALTER INDEX {ConnectionBuilder.UserID}.IDX_SUBJECTID REBUILD";
-                    optimizeCommand.ExecuteNonQuery();
+                    await optimizeCommand.ExecuteNonQueryAsync();
                     optimizeCommand.CommandText = $"ALTER INDEX {ConnectionBuilder.UserID}.IDX_PREDICATEID REBUILD";
-                    optimizeCommand.ExecuteNonQuery();
+                    await optimizeCommand.ExecuteNonQueryAsync();
                     optimizeCommand.CommandText = $"ALTER INDEX {ConnectionBuilder.UserID}.IDX_OBJECTID REBUILD";
-                    optimizeCommand.ExecuteNonQuery();
+                    await optimizeCommand.ExecuteNonQueryAsync();
                     optimizeCommand.CommandText = $"ALTER INDEX {ConnectionBuilder.UserID}.IDX_SUBJECTID_PREDICATEID REBUILD";
-                    optimizeCommand.ExecuteNonQuery();
+                    await optimizeCommand.ExecuteNonQueryAsync();
                     optimizeCommand.CommandText = $"ALTER INDEX {ConnectionBuilder.UserID}.IDX_SUBJECTID_OBJECTID REBUILD";
-                    optimizeCommand.ExecuteNonQuery();
+                    await optimizeCommand.ExecuteNonQueryAsync();
                     optimizeCommand.CommandText = $"ALTER INDEX {ConnectionBuilder.UserID}.IDX_PREDICATEID_OBJECTID REBUILD";
-                    optimizeCommand.ExecuteNonQuery();
+                    await optimizeCommand.ExecuteNonQueryAsync();
                 }
             }
             catch (Exception ex)
@@ -744,7 +866,11 @@ namespace RDFSharp.Extensions.Oracle
             finally
             {
                 //The connection goes back to the pool on both the success and the failure path
+#if NET8_0_OR_GREATER
+                await connection.CloseAsync();
+#else
                 connection.Close();
+#endif
                 connection.Dispose();
             }
         }
