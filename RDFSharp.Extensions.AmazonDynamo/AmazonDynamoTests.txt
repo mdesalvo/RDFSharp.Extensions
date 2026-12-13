@@ -1,0 +1,192 @@
+/* This is the official test suite of RDFAmazonDynamoStore. It uses DynamoDB Local on http://localhost:8000 */
+
+using RDFSharp.Extensions.AmazonDynamo;
+using RDFSharp.Model;
+using RDFSharp.Store;
+using Xunit;
+
+//Setup
+RDFAmazonDynamoStore dynamoStore = new RDFAmazonDynamoStore();
+Assert.NotNull(dynamoStore);
+Assert.Equal("AMAZON-DYNAMO", dynamoStore.StoreType);
+
+//Clear
+if (new Random().NextDouble() >= 0.50)
+    await dynamoStore.ClearQuadruplesAsync();
+else
+    dynamoStore.ClearQuadruples();
+
+Assert.Equal(0, dynamoStore.QuadruplesCount);
+Assert.Equal(0, await dynamoStore.QuadruplesCountAsync);
+
+//Load
+for (int i = 1; i <= 250; i++)
+{
+    dynamoStore.AddQuadruple(new RDFQuadruple(
+            new RDFContext(new Uri($"ex:ctx{i}")),
+            new RDFResource($"ex:subj{i}"),
+            new RDFResource($"ex:pred{i}"),
+            new RDFResource($"ex:obj{i}")));
+        await dynamoStore.AddQuadrupleAsync(new RDFQuadruple(
+            new RDFContext(new Uri($"ex:ctx{i}")),
+            new RDFResource($"ex:subj{i}"),
+            new RDFResource($"ex:pred{i}"),
+            new RDFPlainLiteral($"{i}")));
+}
+Assert.Equal(500, dynamoStore.QuadruplesCount);
+Assert.Equal(500, await dynamoStore.QuadruplesCountAsync);
+dynamoStore.AddQuadruple(new RDFQuadruple(
+    new RDFContext(new Uri("ex:ctx200")),
+    new RDFResource("ex:subj200"),
+    new RDFResource("ex:pred200"),
+    new RDFResource("ex:obj200"))); //Already existing
+Assert.Equal(500, dynamoStore.QuadruplesCount);
+Assert.Equal(500, await dynamoStore.QuadruplesCountAsync);
+RDFGraph graph1 = new RDFGraph([
+    new RDFTriple(new RDFResource("ex:subj251"), new RDFResource("ex:pred251"), new RDFPlainLiteral("251")),
+    new RDFTriple(new RDFResource("ex:subj251"), new RDFResource("ex:pred251"), new RDFResource("ex:obj251"))]);
+dynamoStore.MergeGraph(graph1);
+Assert.Equal(502, dynamoStore.QuadruplesCount);
+Assert.Equal(502, await dynamoStore.QuadruplesCountAsync);
+RDFGraph graph2 = new RDFGraph([
+    new RDFTriple(new RDFResource("ex:subj252"), new RDFResource("ex:pred252"), new RDFPlainLiteral("252")),
+    new RDFTriple(new RDFResource("ex:subj252"), new RDFResource("ex:pred252"), new RDFResource("ex:obj252"))]);
+await dynamoStore.MergeGraphAsync(graph2);
+Assert.Equal(504, dynamoStore.QuadruplesCount);
+Assert.Equal(504, await dynamoStore.QuadruplesCountAsync);
+
+//Remove
+dynamoStore.RemoveQuadruple(new RDFQuadruple(
+    new RDFContext(),
+    new RDFResource("ex:subj252"),
+    new RDFResource("ex:pred252"),
+    new RDFResource("ex:obj252")));
+Assert.Equal(503, dynamoStore.QuadruplesCount);
+Assert.Equal(503, await dynamoStore.QuadruplesCountAsync);
+dynamoStore.RemoveQuadruple(new RDFQuadruple(
+    new RDFContext(),
+    new RDFResource("ex:subj254"),
+    new RDFResource("ex:pred254"),
+    new RDFResource("ex:obj254"))); //unexisting
+Assert.Equal(503, dynamoStore.QuadruplesCount);
+Assert.Equal(503, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(c:new RDFContext());
+Assert.Equal(500, dynamoStore.QuadruplesCount);
+Assert.Equal(500, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(s:new RDFResource("ex:subj250"));
+Assert.Equal(498, dynamoStore.QuadruplesCount);
+Assert.Equal(498, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(p:new RDFResource("ex:pred249"));
+Assert.Equal(496, dynamoStore.QuadruplesCount);
+Assert.Equal(496, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(o:new RDFResource("ex:obj248"));
+Assert.Equal(495, dynamoStore.QuadruplesCount);
+Assert.Equal(495, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(l:new RDFPlainLiteral("247"));
+Assert.Equal(494, dynamoStore.QuadruplesCount);
+Assert.Equal(494, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(c:new RDFContext(new Uri("ex:ctx246")),s:new RDFResource("ex:subj246"));
+Assert.Equal(492, dynamoStore.QuadruplesCount);
+Assert.Equal(492, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(c:new RDFContext(new Uri("ex:ctx245")),p:new RDFResource("ex:pred245"));
+Assert.Equal(490, dynamoStore.QuadruplesCount);
+Assert.Equal(490, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(c:new RDFContext(new Uri("ex:ctx244")),o:new RDFResource("ex:obj244"));
+Assert.Equal(489, dynamoStore.QuadruplesCount);
+Assert.Equal(489, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(c:new RDFContext(new Uri("ex:ctx243")),l:new RDFPlainLiteral("243"));
+Assert.Equal(488, dynamoStore.QuadruplesCount);
+Assert.Equal(488, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(c:new RDFContext(new Uri("ex:ctx242")),s:new RDFResource("ex:subj242"),p:new RDFResource("ex:pred242"));
+Assert.Equal(486, dynamoStore.QuadruplesCount);
+Assert.Equal(486, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(c:new RDFContext(new Uri("ex:ctx241")),s:new RDFResource("ex:subj241"),o:new RDFResource("ex:obj241"));
+Assert.Equal(485, dynamoStore.QuadruplesCount);
+Assert.Equal(485, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(c:new RDFContext(new Uri("ex:ctx240")),s:new RDFResource("ex:subj240"),l:new RDFPlainLiteral("240"));
+Assert.Equal(484, dynamoStore.QuadruplesCount);
+Assert.Equal(484, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(c:new RDFContext(new Uri("ex:ctx239")),s:new RDFResource("ex:subj239"),p:new RDFResource("ex:pred239"),o:new RDFResource("ex:obj239"));
+Assert.Equal(483, dynamoStore.QuadruplesCount);
+Assert.Equal(483, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(c:new RDFContext(new Uri("ex:ctx238")),s:new RDFResource("ex:subj238"),p:new RDFResource("ex:pred238"),l:new RDFPlainLiteral("238"));
+Assert.Equal(482, dynamoStore.QuadruplesCount);
+Assert.Equal(482, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(s:new RDFResource("ex:subj237"),p:new RDFResource("ex:pred237"));
+Assert.Equal(480, dynamoStore.QuadruplesCount);
+Assert.Equal(480, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(s:new RDFResource("ex:subj236"),o:new RDFResource("ex:obj236"));
+Assert.Equal(479, dynamoStore.QuadruplesCount);
+Assert.Equal(479, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(s:new RDFResource("ex:subj235"),l:new RDFPlainLiteral("235"));
+Assert.Equal(478, dynamoStore.QuadruplesCount);
+Assert.Equal(478, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(s:new RDFResource("ex:subj234"),p:new RDFResource("ex:pred234"),o:new RDFResource("ex:obj234"));
+Assert.Equal(477, dynamoStore.QuadruplesCount);
+Assert.Equal(477, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(s:new RDFResource("ex:subj233"),p:new RDFResource("ex:pred233"),l:new RDFPlainLiteral("233"));
+Assert.Equal(476, dynamoStore.QuadruplesCount);
+Assert.Equal(476, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(p:new RDFResource("ex:pred232"),o:new RDFResource("ex:obj232"));
+Assert.Equal(475, dynamoStore.QuadruplesCount);
+Assert.Equal(475, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(p:new RDFResource("ex:pred231"),l:new RDFPlainLiteral("231"));
+Assert.Equal(474, dynamoStore.QuadruplesCount);
+Assert.Equal(474, await dynamoStore.QuadruplesCountAsync);
+await dynamoStore.RemoveQuadruplesAsync(p:new RDFResource("ex:pred231"),l:new RDFPlainLiteral("231")); //no more existing
+Assert.Equal(474, dynamoStore.QuadruplesCount);
+Assert.Equal(474, await dynamoStore.QuadruplesCountAsync);
+
+//Query
+Assert.True(dynamoStore.ContainsQuadruple(new RDFQuadruple(
+    new RDFContext(new Uri("ex:ctx200")),
+    new RDFResource("ex:subj200"),
+    new RDFResource("ex:pred200"),
+    new RDFResource("ex:obj200"))));
+Assert.True(await dynamoStore.ContainsQuadrupleAsync(new RDFQuadruple(
+    new RDFContext(new Uri("ex:ctx200")),
+    new RDFResource("ex:subj200"),
+    new RDFResource("ex:pred200"),
+    new RDFResource("ex:obj200"))));
+Assert.False(dynamoStore.ContainsQuadruple(new RDFQuadruple(
+    new RDFContext(new Uri("ex:ctx2007787")),
+    new RDFResource("ex:subj200"),
+    new RDFResource("ex:pred200"),
+    new RDFResource("ex:obj200"))));
+Assert.False(await dynamoStore.ContainsQuadrupleAsync(new RDFQuadruple(
+    new RDFContext(new Uri("ex:ctx2007787")),
+    new RDFResource("ex:subj200"),
+    new RDFResource("ex:pred200"),
+    new RDFResource("ex:obj200"))));
+Assert.Equal(2, dynamoStore.SelectQuadruples(c: new RDFContext(new Uri("ex:ctx200"))).Count);
+Assert.Equal(2, dynamoStore.SelectQuadruples(s: new RDFResource("ex:subj200")).Count);
+Assert.Equal(2, dynamoStore.SelectQuadruples(p: new RDFResource("ex:pred200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(o: new RDFResource("ex:obj200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(l: new RDFPlainLiteral("200")).Count);
+Assert.Equal(2, dynamoStore.SelectQuadruples(c: new RDFContext(new Uri("ex:ctx200")), s: new RDFResource("ex:subj200")).Count);
+Assert.Equal(2, dynamoStore.SelectQuadruples(c: new RDFContext(new Uri("ex:ctx200")), p: new RDFResource("ex:pred200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(c: new RDFContext(new Uri("ex:ctx200")), o: new RDFResource("ex:obj200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(c: new RDFContext(new Uri("ex:ctx200")), l: new RDFPlainLiteral("200")).Count);
+Assert.Equal(2, dynamoStore.SelectQuadruples(c: new RDFContext(new Uri("ex:ctx200")), s: new RDFResource("ex:subj200"), p: new RDFResource("ex:pred200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(c: new RDFContext(new Uri("ex:ctx200")), s: new RDFResource("ex:subj200"), o: new RDFResource("ex:obj200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(c: new RDFContext(new Uri("ex:ctx200")), s: new RDFResource("ex:subj200"), l: new RDFPlainLiteral("200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(c: new RDFContext(new Uri("ex:ctx200")), s: new RDFResource("ex:subj200"), p: new RDFResource("ex:pred200"), o: new RDFResource("ex:obj200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(c: new RDFContext(new Uri("ex:ctx200")), s: new RDFResource("ex:subj200"), p: new RDFResource("ex:pred200"), l: new RDFPlainLiteral("200")).Count);
+Assert.Equal(2, dynamoStore.SelectQuadruples(s: new RDFResource("ex:subj200"), p: new RDFResource("ex:pred200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(s: new RDFResource("ex:subj200"), o: new RDFResource("ex:obj200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(s: new RDFResource("ex:subj200"), l: new RDFPlainLiteral("200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(s: new RDFResource("ex:subj200"), p: new RDFResource("ex:pred200"), o: new RDFResource("ex:obj200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(s: new RDFResource("ex:subj200"), p: new RDFResource("ex:pred200"), l: new RDFPlainLiteral("200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(p: new RDFResource("ex:pred200"), o: new RDFResource("ex:obj200")).Count);
+Assert.Equal(1, dynamoStore.SelectQuadruples(p: new RDFResource("ex:pred200"), l: new RDFPlainLiteral("200")).Count);
+Assert.Equal(0, dynamoStore.SelectQuadruples(p: new RDFResource("ex:pred200786537"), l: new RDFPlainLiteral("200")).Count); //unexisting
+
+//Query (Full Selectors + Accessors)
+Assert.True(dynamoStore.SelectQuadruples().Count > 100);
+Assert.Equal(1, dynamoStore[p: new RDFResource("ex:pred200"), l: new RDFPlainLiteral("200")].QuadruplesCount);
+Assert.True(dynamoStore[null, null, null, null, null].QuadruplesCount > 100);
+await dynamoStore.RemoveQuadruplesAsync();
+Assert.Equal(0, dynamoStore.QuadruplesCount);
+Assert.Equal(0, await dynamoStore.QuadruplesCountAsync);
+Assert.True(dynamoStore.SelectQuadruples().Count == 0);
+Assert.True(dynamoStore[null, null, null, null, null].QuadruplesCount == 0);

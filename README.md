@@ -4,6 +4,7 @@ This is a set of <a href="https://github.com/mdesalvo/RDFSharp">RDFSharp</a> ext
 
 |Provider|NuGet|
 |------|-----|
+|Amazon DynamoDB|<a href="https://www.nuget.org/packages/RDFSharp.Extensions.AmazonDynamo"><img src="https://img.shields.io/nuget/dt/RDFSharp.Extensions.AmazonDynamo?style=flat&color=9f7aea&logo=nuget"/></a>|
 |Azure Table|<a href="https://www.nuget.org/packages/RDFSharp.Extensions.AzureTable"><img src="https://img.shields.io/nuget/dt/RDFSharp.Extensions.AzureTable?style=flat&color=9f7aea&logo=nuget"/></a>|
 |Firebird|<a href="https://www.nuget.org/packages/RDFSharp.Extensions.Firebird"><img src="https://img.shields.io/nuget/dt/RDFSharp.Extensions.Firebird?style=flat&color=9f7aea&logo=nuget"/></a>|
 |MongoDB|<a href="https://www.nuget.org/packages/RDFSharp.Extensions.MongoDB"><img src="https://img.shields.io/nuget/dt/RDFSharp.Extensions.MongoDB?style=flat&color=9f7aea&logo=nuget"/></a>|
