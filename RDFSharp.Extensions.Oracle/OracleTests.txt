@@ -182,7 +182,7 @@ Assert.Equal(1, oracleStore.SelectQuadruples(p: new RDFResource("ex:pred200"), l
 Assert.Equal(0, oracleStore.SelectQuadruples(p: new RDFResource("ex:pred200786537"), l: new RDFPlainLiteral("200")).Count); //unexisting
 
 //Optimize
-oracleStore.Optimize();
+await oracleStore.OptimizeAsync();
 
 //Query (Full Selectors + Accessors)
 Assert.True(oracleStore.SelectQuadruples().Count > 100);
@@ -193,3 +193,8 @@ Assert.Equal(0, oracleStore.QuadruplesCount);
 Assert.Equal(0, await oracleStore.QuadruplesCountAsync);
 Assert.True(oracleStore.SelectQuadruples().Count == 0);
 Assert.True(oracleStore[null, null, null, null, null].QuadruplesCount == 0);
+
+//Dispose
+if ((object)oracleStore is IAsyncDisposable asyncDisposableStore)
+    await asyncDisposableStore.DisposeAsync(); //Only the .NET8+ builds are asynchronously disposable
+oracleStore.Dispose(); //Disposing an already disposed store is harmless

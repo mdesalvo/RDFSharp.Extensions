@@ -192,3 +192,8 @@ Assert.True(neo4jStore.SelectQuadruples().Count == 0);
 Assert.True(neo4jStore[null, null, null, null, null].QuadruplesCount == 0);
 
 Assert.True(1==1);
+
+//Dispose
+if ((object)neo4jStore is IAsyncDisposable asyncDisposableStore)
+    await asyncDisposableStore.DisposeAsync(); //Only the .NET8+ builds are asynchronously disposable
+neo4jStore.Dispose(); //Disposing an already disposed store is harmless

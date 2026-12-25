@@ -183,17 +183,19 @@ namespace RDFSharp.Extensions.SQLServer
                 try
                 {
                     //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-#if NET8_0_OR_GREATER
                     await connection.OpenAsync();
-#else
-                    connection.Open();
-#endif
 
                     //The existence check skips quadruples already stored so merging a graph twice never duplicates data
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (SqlCommand insertCommand = new SqlCommand(
                         "IF NOT EXISTS(SELECT 1 FROM [dbo].[Quadruples] WITH (UPDLOCK, HOLDLOCK) WHERE [QuadrupleID] = @QID) BEGIN INSERT INTO [dbo].[Quadruples]([QuadrupleID], [TripleFlavor], [Context], [ContextID], [Subject], [SubjectID], [Predicate], [PredicateID], [Object], [ObjectID]) VALUES (@QID, @TFV, @CTX, @CTXID, @SUBJ, @SUBJID, @PRED, @PREDID, @OBJ, @OBJID) END",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters let the prepared statement be reused for every triple of the graph
                         insertCommand.Parameters.Add(new SqlParameter("QID", SqlDbType.BigInt));
                         insertCommand.Parameters.Add(new SqlParameter("TFV", SqlDbType.Int));
@@ -237,11 +239,7 @@ namespace RDFSharp.Extensions.SQLServer
                             insertCommand.Parameters["OBJID"].Value = triple.Object.PatternMemberID;
 
                             //The conditional insert silently skips a quadruple that is already stored
-#if NET8_0_OR_GREATER
                             await insertCommand.ExecuteNonQueryAsync();
-#else
-                            insertCommand.ExecuteNonQuery();
-#endif
                         }
 
                         //The graph becomes visible to other readers only when every triple went through
@@ -271,10 +269,11 @@ namespace RDFSharp.Extensions.SQLServer
                     //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                     await connection.CloseAsync();
+                    await connection.DisposeAsync();
 #else
                     connection.Close();
-#endif
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -304,17 +303,19 @@ namespace RDFSharp.Extensions.SQLServer
                 try
                 {
                     //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-#if NET8_0_OR_GREATER
                     await connection.OpenAsync();
-#else
-                    connection.Open();
-#endif
 
                     //The existence check skips a quadruple already stored so adding it twice never duplicates data
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (SqlCommand insertCommand = new SqlCommand(
                         "IF NOT EXISTS(SELECT 1 FROM [dbo].[Quadruples] WITH (UPDLOCK, HOLDLOCK) WHERE [QuadrupleID] = @QID) BEGIN INSERT INTO [dbo].[Quadruples]([QuadrupleID], [TripleFlavor], [Context], [ContextID], [Subject], [SubjectID], [Predicate], [PredicateID], [Object], [ObjectID]) VALUES (@QID, @TFV, @CTX, @CTXID, @SUBJ, @SUBJID, @PRED, @PREDID, @OBJ, @OBJID) END",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters keep RDF terms out of the SQL text since they may contain quotes
                         insertCommand.Parameters.Add(new SqlParameter("QID", SqlDbType.BigInt));
                         insertCommand.Parameters.Add(new SqlParameter("TFV", SqlDbType.Int));
@@ -356,11 +357,7 @@ namespace RDFSharp.Extensions.SQLServer
                         insertCommand.Transaction = transaction;
 
                         //The conditional insert silently skips the quadruple when it is already stored
-#if NET8_0_OR_GREATER
                         await insertCommand.ExecuteNonQueryAsync();
-#else
-                        insertCommand.ExecuteNonQuery();
-#endif
 
                         //The quadruple becomes visible to other readers only once the insert succeeded
 #if NET8_0_OR_GREATER
@@ -389,10 +386,11 @@ namespace RDFSharp.Extensions.SQLServer
                     //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                     await connection.CloseAsync();
+                    await connection.DisposeAsync();
 #else
                     connection.Close();
-#endif
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -424,15 +422,17 @@ namespace RDFSharp.Extensions.SQLServer
                 try
                 {
                     //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-#if NET8_0_OR_GREATER
                     await connection.OpenAsync();
-#else
-                    connection.Open();
-#endif
 
                     //The quadruple is addressed by its unique hash which is the primary key of the table
-                    using (SqlCommand deleteCommand = new SqlCommand("DELETE FROM [dbo].[Quadruples] WHERE [QuadrupleID] = @QID", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                    await
+#endif
+                    using (SqlCommand deleteCommand = new SqlCommand("DELETE FROM [dbo].[Quadruples] WHERE [QuadrupleID] = @QID", connection))
                     {
+                        //A stalled delete is abandoned once the delete timeout of the store options expires
+                        deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                         //A typed parameter keeps the hash out of the SQL text
                         deleteCommand.Parameters.Add(new SqlParameter("QID", SqlDbType.BigInt));
                         deleteCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -454,11 +454,7 @@ namespace RDFSharp.Extensions.SQLServer
                         deleteCommand.Transaction = transaction;
 
                         //Removing a quadruple that is not stored is not an error
-#if NET8_0_OR_GREATER
                         await deleteCommand.ExecuteNonQueryAsync();
-#else
-                        deleteCommand.ExecuteNonQuery();
-#endif
 
                         //The removal becomes visible to other readers only once the delete succeeded
 #if NET8_0_OR_GREATER
@@ -487,10 +483,11 @@ namespace RDFSharp.Extensions.SQLServer
                     //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                     await connection.CloseAsync();
+                    await connection.DisposeAsync();
 #else
                     connection.Close();
-#endif
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -523,15 +520,17 @@ namespace RDFSharp.Extensions.SQLServer
             try
             {
                 //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-#if NET8_0_OR_GREATER
                 await connection.OpenAsync();
-#else
-                connection.Open();
-#endif
 
                 //The command text and parameters depend on which CSPOL accessors are given
-                using (SqlCommand deleteCommand = new SqlCommand { Connection = connection, CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (SqlCommand deleteCommand = connection.CreateCommand())
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //Composes the WHERE clause so that only the quadruples matching the given accessors are removed
                     PrepareSelectDeleteCommand(deleteCommand, "DELETE FROM [dbo].[Quadruples]", c, s, p, o, l);
 
@@ -552,11 +551,7 @@ namespace RDFSharp.Extensions.SQLServer
                     deleteCommand.Transaction = transaction;
 
                     //Removing nothing when no quadruple matches is not an error
-#if NET8_0_OR_GREATER
                     await deleteCommand.ExecuteNonQueryAsync();
-#else
-                    deleteCommand.ExecuteNonQuery();
-#endif
 
                     //The removal becomes visible to other readers only once the delete succeeded
 #if NET8_0_OR_GREATER
@@ -585,10 +580,11 @@ namespace RDFSharp.Extensions.SQLServer
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
 
             //The store itself is handed back so that calls can be chained
@@ -614,15 +610,17 @@ namespace RDFSharp.Extensions.SQLServer
             try
             {
                 //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-#if NET8_0_OR_GREATER
                 await connection.OpenAsync();
-#else
-                connection.Open();
-#endif
 
                 //The delete has no WHERE clause because every quadruple of every context must go
-                using (SqlCommand deleteCommand = new SqlCommand("DELETE FROM [dbo].[Quadruples]", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (SqlCommand deleteCommand = new SqlCommand("DELETE FROM [dbo].[Quadruples]", connection))
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //Preparing lets SQL Server validate the statement before the data is touched
 #if NET8_0_OR_GREATER
                     await deleteCommand.PrepareAsync();
@@ -640,11 +638,7 @@ namespace RDFSharp.Extensions.SQLServer
                     deleteCommand.Transaction = transaction;
 
                     //Clearing an already empty store is not an error
-#if NET8_0_OR_GREATER
                     await deleteCommand.ExecuteNonQueryAsync();
-#else
-                    deleteCommand.ExecuteNonQuery();
-#endif
 
                     //The emptied store becomes visible to other readers only once the delete succeeded
 #if NET8_0_OR_GREATER
@@ -673,10 +667,11 @@ namespace RDFSharp.Extensions.SQLServer
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -702,15 +697,17 @@ namespace RDFSharp.Extensions.SQLServer
             try
             {
                 //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-#if NET8_0_OR_GREATER
                 await connection.OpenAsync();
-#else
-                connection.Open();
-#endif
 
                 //EXISTS lets SQL Server stop at the first match instead of counting rows
-                using (SqlCommand selectCommand = new SqlCommand("SELECT COUNT(1) WHERE EXISTS(SELECT 1 FROM [dbo].[Quadruples] WHERE [QuadrupleID] = @QID)", connection) { CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (SqlCommand selectCommand = new SqlCommand("SELECT COUNT(1) WHERE EXISTS(SELECT 1 FROM [dbo].[Quadruples] WHERE [QuadrupleID] = @QID)", connection))
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //A typed parameter keeps the hash out of the SQL text
                     selectCommand.Parameters.Add(new SqlParameter("QID", SqlDbType.BigInt));
                     selectCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -723,11 +720,7 @@ namespace RDFSharp.Extensions.SQLServer
 #endif
 
                     //The scalar is 1 when the quadruple exists and 0 otherwise
-#if NET8_0_OR_GREATER
                     int matchingQuadruplesCount = int.Parse((await selectCommand.ExecuteScalarAsync()).ToString());
-#else
-                    int matchingQuadruplesCount = int.Parse(selectCommand.ExecuteScalar().ToString());
-#endif
 
                     return matchingQuadruplesCount == 1;
                 }
@@ -742,10 +735,11 @@ namespace RDFSharp.Extensions.SQLServer
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
 
@@ -776,27 +770,28 @@ namespace RDFSharp.Extensions.SQLServer
             try
             {
                 //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-#if NET8_0_OR_GREATER
                 await connection.OpenAsync();
-#else
-                connection.Open();
-#endif
 
                 //The command text and parameters depend on which CSPOL accessors are given
-                using (SqlCommand selectCommand = new SqlCommand { Connection = connection, CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (SqlCommand selectCommand = connection.CreateCommand())
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //Composes the WHERE clause so that only the quadruples matching the given accessors are read
                     PrepareSelectDeleteCommand(selectCommand, "SELECT [TripleFlavor], [Context], [Subject], [Predicate], [Object] FROM [dbo].[Quadruples]", c, s, p, o, l);
 
                     //The reader streams the matching rows without loading them all in memory first
 #if NET8_0_OR_GREATER
-                    using (SqlDataReader quadruplesReader = await selectCommand.ExecuteReaderAsync(CommandBehavior.Default))
-#else
-                    using (SqlDataReader quadruplesReader = selectCommand.ExecuteReader(CommandBehavior.Default))
+                    await
 #endif
+                    using (SqlDataReader quadruplesReader = await selectCommand.ExecuteReaderAsync(CommandBehavior.Default))
                     {
                         //Every row is turned back into the RDF quadruple it was stored from
-                        while (quadruplesReader.Read())
+                        while (await quadruplesReader.ReadAsync())
                             selectedQuadruples.Add(RDFStoreUtilities.ParseQuadruple(quadruplesReader));
                     }
                 }
@@ -811,10 +806,11 @@ namespace RDFSharp.Extensions.SQLServer
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
 
             return selectedQuadruples;
@@ -830,21 +826,19 @@ namespace RDFSharp.Extensions.SQLServer
             try
             {
                 //The connection is opened inside the try so that an unreachable server is reported as -1
-#if NET8_0_OR_GREATER
                 await connection.OpenAsync();
-#else
-                connection.Open();
-#endif
 
                 //The count spans every context since the store is a single table of quadruples
-                using (SqlCommand selectCommand = new SqlCommand("SELECT COUNT(*) FROM [dbo].[Quadruples]", connection) { CommandTimeout = Options.SelectTimeout })
-                {
-                    //The scalar is the number of rows of the Quadruples table
 #if NET8_0_OR_GREATER
-                    long quadruplesCount = long.Parse((await selectCommand.ExecuteScalarAsync(CancellationToken.None)).ToString());
-#else
-                    long quadruplesCount = long.Parse(selectCommand.ExecuteScalar().ToString());
+                await
 #endif
+                using (SqlCommand selectCommand = new SqlCommand("SELECT COUNT(*) FROM [dbo].[Quadruples]", connection))
+                {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
+                    //The scalar is the number of rows of the Quadruples table
+                    long quadruplesCount = long.Parse((await selectCommand.ExecuteScalarAsync(CancellationToken.None)).ToString());
 
                     return quadruplesCount;
                 }
@@ -858,10 +852,11 @@ namespace RDFSharp.Extensions.SQLServer
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -877,21 +872,16 @@ namespace RDFSharp.Extensions.SQLServer
             try
             {
                 //The connection is opened inside the try so that an unreachable server surfaces as a store exception
-#if NET8_0_OR_GREATER
                 await connection.OpenAsync();
-#else
-                connection.Open();
-#endif
 
                 //Reorganizing the indexes defragments them after many inserts and deletes without taking the table offline
+#if NET8_0_OR_GREATER
+                await
+#endif
                 using (SqlCommand optimizeCommand = new SqlCommand("ALTER INDEX ALL ON [dbo].[Quadruples] REORGANIZE;", connection))
                 {
                     //Maintenance runs on the server so no result has to be read back
-#if NET8_0_OR_GREATER
                     await optimizeCommand.ExecuteNonQueryAsync();
-#else
-                    optimizeCommand.ExecuteNonQuery();
-#endif
                 }
             }
             catch (Exception ex)
@@ -904,10 +894,11 @@ namespace RDFSharp.Extensions.SQLServer
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -916,7 +907,7 @@ namespace RDFSharp.Extensions.SQLServer
         /// <summary>
         /// Composes the WHERE clause and the parameters of a select or delete command from the given CSPOL accessors
         /// </summary>
-        private void PrepareSelectDeleteCommand(SqlCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
+        private static void PrepareSelectDeleteCommand(SqlCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
         {
             //Collects one condition per given accessor so that unset accessors act as wildcards
             List<string> conditions = new List<string>();

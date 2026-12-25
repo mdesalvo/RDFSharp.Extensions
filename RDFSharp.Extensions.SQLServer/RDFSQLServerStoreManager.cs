@@ -46,14 +46,14 @@ namespace RDFSharp.Extensions.SQLServer
         internal async Task EnsureQuadruplesTableExistsAsync()
         {
             //The connection lives only for the schema check so it is disposed even when the creation fails
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (SqlConnection sqlServerConnection = new SqlConnection(_connectionString))
             {
                 //The existence check and the creation both need an open connection
-#if NET8_0_OR_GREATER
                 await sqlServerConnection.OpenAsync();
-#else
-                sqlServerConnection.Open();
-#endif
+
                 //Creating the table only when it is missing keeps the initialization idempotent across store instances
                 if (!await TableExistsAsync(sqlServerConnection, "Quadruples"))
                     await CreateQuadruplesTableAsync(sqlServerConnection);
@@ -63,19 +63,19 @@ namespace RDFSharp.Extensions.SQLServer
         /// <summary>
         /// Checks if a user table with the given name exists in the connected database
         /// </summary>
-        private async Task<bool> TableExistsAsync(SqlConnection sqlServerConnection, string tableName)
+        private static async Task<bool> TableExistsAsync(SqlConnection sqlServerConnection, string tableName)
         {
             try
             {
                 //The catalog view lists the user tables of the database so a count above zero means the table exists
+#if NET8_0_OR_GREATER
+                await
+#endif
                 using (SqlCommand command = new SqlCommand($"SELECT COUNT(*) FROM sys.tables WHERE name='{tableName}' AND type_desc='USER_TABLE'", sqlServerConnection))
                 {
                     //The scalar is the number of tables matching the name
-#if NET8_0_OR_GREATER
                     object tableCount = await command.ExecuteScalarAsync(CancellationToken.None);
-#else
-                    object tableCount = command.ExecuteScalar();
-#endif
+
                     //At least one matching table means the schema is already in place
                     return Convert.ToInt32(tableCount) > 0;
                 }
@@ -90,16 +90,15 @@ namespace RDFSharp.Extensions.SQLServer
         /// <summary>
         /// Creates the Quadruples table together with the indexes that serve the CSPOL selection patterns
         /// </summary>
-        private async Task CreateQuadruplesTableAsync(SqlConnection sqlServerConnection)
+        private static async Task CreateQuadruplesTableAsync(SqlConnection sqlServerConnection)
         {
             //One batch creates the table together with the indexes that every CSPOL selection pattern relies on
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (SqlCommand createCommand = new SqlCommand("CREATE TABLE [dbo].[Quadruples] ([QuadrupleID] BIGINT PRIMARY KEY NOT NULL, [TripleFlavor] INTEGER NOT NULL, [Context] NVARCHAR(1000) NOT NULL, [ContextID] BIGINT NOT NULL, [Subject] NVARCHAR(1000) NOT NULL, [SubjectID] BIGINT NOT NULL, [Predicate] NVARCHAR(1000) NOT NULL, [PredicateID] BIGINT NOT NULL, [Object] NVARCHAR(1000) NOT NULL, [ObjectID] BIGINT NOT NULL); CREATE NONCLUSTERED INDEX [IDX_ContextID] ON [dbo].[Quadruples]([ContextID]);CREATE NONCLUSTERED INDEX [IDX_SubjectID] ON [dbo].[Quadruples]([SubjectID]);CREATE NONCLUSTERED INDEX [IDX_PredicateID] ON [dbo].[Quadruples]([PredicateID]);CREATE NONCLUSTERED INDEX [IDX_ObjectID] ON [dbo].[Quadruples]([ObjectID],[TripleFlavor]);CREATE NONCLUSTERED INDEX [IDX_SubjectID_PredicateID] ON [dbo].[Quadruples]([SubjectID],[PredicateID]);CREATE NONCLUSTERED INDEX [IDX_SubjectID_ObjectID] ON [dbo].[Quadruples]([SubjectID],[ObjectID],[TripleFlavor]);CREATE NONCLUSTERED INDEX [IDX_PredicateID_ObjectID] ON [dbo].[Quadruples]([PredicateID],[ObjectID],[TripleFlavor]);", sqlServerConnection))
             {
-#if NET8_0_OR_GREATER
                 await createCommand.ExecuteNonQueryAsync();
-#else
-                createCommand.ExecuteNonQuery();
-#endif
             }
         }
     }

@@ -193,10 +193,16 @@ namespace RDFSharp.Extensions.MySQL
                     await connection.OpenAsync();
 
                     //Ignoring the quadruples that are already stored makes merging the same graph twice harmless
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (MySqlCommand insertCommand = new MySqlCommand(
                         "INSERT IGNORE INTO Quadruples(QuadrupleID, TripleFlavor, Context, ContextID, Subject, SubjectID, Predicate, PredicateID, Object, ObjectID) VALUES (@QID, @TFV, @CTX, @CTXID, @SUBJ, @SUBJID, @PRED, @PREDID, @OBJ, @OBJID)",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters keep RDF terms out of the SQL text so that quotes in them cannot break the statement
                         insertCommand.Parameters.Add(new MySqlParameter("QID", MySqlDbType.Int64));
                         insertCommand.Parameters.Add(new MySqlParameter("TFV", MySqlDbType.Int32));
@@ -253,7 +259,12 @@ namespace RDFSharp.Extensions.MySQL
                 {
                     //The connection returns to the pool on the success and the failure path alike
                     await connection.CloseAsync();
+#if NET8_0_OR_GREATER
                     await connection.DisposeAsync();
+#else
+                    //The driver changes the shape of its asynchronous release on newer runtimes: only this one works everywhere
+                    connection.Dispose();
+#endif
                 }
             }
 
@@ -287,10 +298,16 @@ namespace RDFSharp.Extensions.MySQL
                     await connection.OpenAsync();
 
                     //Ignoring a quadruple that is already stored makes adding it twice harmless
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (MySqlCommand insertCommand = new MySqlCommand(
                         "INSERT IGNORE INTO Quadruples(QuadrupleID, TripleFlavor, Context, ContextID, Subject, SubjectID, Predicate, PredicateID, Object, ObjectID) VALUES (@QID, @TFV, @CTX, @CTXID, @SUBJ, @SUBJID, @PRED, @PREDID, @OBJ, @OBJID)",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters keep RDF terms out of the SQL text so that quotes in them cannot break the statement
                         insertCommand.Parameters.Add(new MySqlParameter("QID", MySqlDbType.Int64));
                         insertCommand.Parameters.Add(new MySqlParameter("TFV", MySqlDbType.Int32));
@@ -344,7 +361,12 @@ namespace RDFSharp.Extensions.MySQL
                 {
                     //The connection returns to the pool on the success and the failure path alike
                     await connection.CloseAsync();
+#if NET8_0_OR_GREATER
                     await connection.DisposeAsync();
+#else
+                    //The driver changes the shape of its asynchronous release on newer runtimes: only this one works everywhere
+                    connection.Dispose();
+#endif
                 }
             }
 
@@ -380,8 +402,14 @@ namespace RDFSharp.Extensions.MySQL
                     await connection.OpenAsync();
 
                     //The quadruple ID is the primary key so exactly the given quadruple is deleted
-                    using (MySqlCommand deleteCommand = new MySqlCommand("DELETE FROM Quadruples WHERE QuadrupleID = @QID", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                    await
+#endif
+                    using (MySqlCommand deleteCommand = new MySqlCommand("DELETE FROM Quadruples WHERE QuadrupleID = @QID", connection))
                     {
+                        //A stalled delete is abandoned once the delete timeout of the store options expires
+                        deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                         //A typed parameter keeps the key out of the SQL text
                         deleteCommand.Parameters.Add(new MySqlParameter("QID", MySqlDbType.Int64));
                         deleteCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -415,7 +443,12 @@ namespace RDFSharp.Extensions.MySQL
                 {
                     //The connection returns to the pool on the success and the failure path alike
                     await connection.CloseAsync();
+#if NET8_0_OR_GREATER
                     await connection.DisposeAsync();
+#else
+                    //The driver changes the shape of its asynchronous release on newer runtimes: only this one works everywhere
+                    connection.Dispose();
+#endif
                 }
             }
 
@@ -454,8 +487,14 @@ namespace RDFSharp.Extensions.MySQL
                 await connection.OpenAsync();
 
                 //The command text is composed later from the accessors that are given
-                using (MySqlCommand deleteCommand = new MySqlCommand { Connection = connection, CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (MySqlCommand deleteCommand = connection.CreateCommand())
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //The WHERE clause and its parameters follow the CSPOL accessors that are not null
                     PrepareSelectDeleteCommand(deleteCommand, "DELETE FROM Quadruples", c, s, p, o, l);
 
@@ -488,7 +527,12 @@ namespace RDFSharp.Extensions.MySQL
             {
                 //The connection returns to the pool on the success and the failure path alike
                 await connection.CloseAsync();
+#if NET8_0_OR_GREATER
                 await connection.DisposeAsync();
+#else
+                //The driver changes the shape of its asynchronous release on newer runtimes: only this one works everywhere
+                connection.Dispose();
+#endif
             }
 
             //The store itself is handed back so that calls can be chained
@@ -518,8 +562,14 @@ namespace RDFSharp.Extensions.MySQL
                 await connection.OpenAsync();
 
                 //Without a WHERE clause the delete empties the whole Quadruples table
-                using (MySqlCommand deleteCommand = new MySqlCommand("DELETE FROM Quadruples", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (MySqlCommand deleteCommand = new MySqlCommand("DELETE FROM Quadruples", connection))
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //The statement is compiled before any change is attempted so that a malformed one fails early
                     await deleteCommand.PrepareAsync();
 
@@ -549,7 +599,12 @@ namespace RDFSharp.Extensions.MySQL
             {
                 //The connection returns to the pool on the success and the failure path alike
                 await connection.CloseAsync();
+#if NET8_0_OR_GREATER
                 await connection.DisposeAsync();
+#else
+                //The driver changes the shape of its asynchronous release on newer runtimes: only this one works everywhere
+                connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -579,8 +634,14 @@ namespace RDFSharp.Extensions.MySQL
                 await connection.OpenAsync();
 
                 //The EXISTS probe stops at the first match on the primary key instead of counting rows
-                using (MySqlCommand selectCommand = new MySqlCommand("SELECT COUNT(1) WHERE EXISTS(SELECT 1 FROM Quadruples WHERE QuadrupleID = @QID)", connection) { CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (MySqlCommand selectCommand = new MySqlCommand("SELECT COUNT(1) WHERE EXISTS(SELECT 1 FROM Quadruples WHERE QuadrupleID = @QID)", connection))
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //A typed parameter keeps the key out of the SQL text
                     selectCommand.Parameters.Add(new MySqlParameter("QID", MySqlDbType.Int64));
                     selectCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -603,7 +664,12 @@ namespace RDFSharp.Extensions.MySQL
             {
                 //The connection returns to the pool on the success and the failure path alike
                 await connection.CloseAsync();
+#if NET8_0_OR_GREATER
                 await connection.DisposeAsync();
+#else
+                //The driver changes the shape of its asynchronous release on newer runtimes: only this one works everywhere
+                connection.Dispose();
+#endif
             }
         }
 
@@ -638,16 +704,25 @@ namespace RDFSharp.Extensions.MySQL
                 await connection.OpenAsync();
 
                 //The command text is composed later from the accessors that are given
-                using (MySqlCommand selectCommand = new MySqlCommand { Connection = connection, CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (MySqlCommand selectCommand = connection.CreateCommand())
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //The columns are listed in the order that ParseQuadruple reads them (flavor, context, subject, predicate, object)
                     PrepareSelectDeleteCommand(selectCommand, "SELECT TripleFlavor, Context, Subject, Predicate, Object FROM Quadruples", c, s, p, o, l);
 
                     //The reader is released as soon as the rows are consumed so that the connection can close
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (MySqlDataReader quadrupleReader = await selectCommand.ExecuteReaderAsync(CommandBehavior.Default))
                     {
                         //Every row is turned back into a quadruple by the RDFSharp parser
-                        while (quadrupleReader.Read())
+                        while (await quadrupleReader.ReadAsync())
                             selectedQuadruples.Add(RDFStoreUtilities.ParseQuadruple(quadrupleReader));
                     }
                 }
@@ -661,7 +736,12 @@ namespace RDFSharp.Extensions.MySQL
             {
                 //The connection returns to the pool on the success and the failure path alike
                 await connection.CloseAsync();
+#if NET8_0_OR_GREATER
                 await connection.DisposeAsync();
+#else
+                //The driver changes the shape of its asynchronous release on newer runtimes: only this one works everywhere
+                connection.Dispose();
+#endif
             }
 
             return selectedQuadruples;
@@ -681,8 +761,14 @@ namespace RDFSharp.Extensions.MySQL
                 await connection.OpenAsync();
 
                 //Counting every row of the Quadruples table gives the size of the store
-                using (MySqlCommand selectCommand = new MySqlCommand("SELECT COUNT(*) FROM Quadruples", connection) { CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (MySqlCommand selectCommand = new MySqlCommand("SELECT COUNT(*) FROM Quadruples", connection))
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //The driver returns the count as an object that is parsed back to a number
                     long quadruplesCount = long.Parse((await selectCommand.ExecuteScalarAsync(CancellationToken.None)).ToString());
 
@@ -698,7 +784,12 @@ namespace RDFSharp.Extensions.MySQL
             {
                 //The connection returns to the pool on the success and the failure path alike
                 await connection.CloseAsync();
+#if NET8_0_OR_GREATER
                 await connection.DisposeAsync();
+#else
+                //The driver changes the shape of its asynchronous release on newer runtimes: only this one works everywhere
+                connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -718,6 +809,9 @@ namespace RDFSharp.Extensions.MySQL
                 await connection.OpenAsync();
 
                 //OPTIMIZE TABLE defragments the Quadruples table and refreshes the statistics of its indexes
+#if NET8_0_OR_GREATER
+                await
+#endif
                 using (MySqlCommand optimizeCommand = new MySqlCommand("OPTIMIZE TABLE Quadruples", connection))
                 {
                     //The table is rebuilt in place while the store stays usable
@@ -733,7 +827,12 @@ namespace RDFSharp.Extensions.MySQL
             {
                 //The connection returns to the pool on the success and the failure path alike
                 await connection.CloseAsync();
+#if NET8_0_OR_GREATER
                 await connection.DisposeAsync();
+#else
+                //The driver changes the shape of its asynchronous release on newer runtimes: only this one works everywhere
+                connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -742,7 +841,7 @@ namespace RDFSharp.Extensions.MySQL
         /// <summary>
         /// Composes the WHERE clause and the parameters of the command from the given CSPOL accessors
         /// </summary>
-        private void PrepareSelectDeleteCommand(MySqlCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
+        private static void PrepareSelectDeleteCommand(MySqlCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
         {
             //Collects one condition per accessor that is given so that they can be combined with AND
             List<string> conditions = new List<string>();

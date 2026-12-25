@@ -16,6 +16,7 @@
 
 using Oracle.ManagedDataAccess.Client;
 using System;
+using System.Threading.Tasks;
 
 namespace RDFSharp.Extensions.Oracle
 {
@@ -41,35 +42,41 @@ namespace RDFSharp.Extensions.Oracle
         /// <summary>
         /// Creates the Quadruples table with its indexes when the schema does not have it yet
         /// </summary>
-        internal void EnsureQuadruplesTableExists()
+        internal async Task EnsureQuadruplesTableExistsAsync()
         {
             //The connection lives only for the schema check so it is disposed even when the creation fails
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (OracleConnection oracleConnection = new OracleConnection(_connectionString))
             {
                 //The existence check and the creation both need an open connection
-                oracleConnection.Open();
+                await oracleConnection.OpenAsync();
 
                 //Creating the table only when it is missing keeps the initialization idempotent across store instances
-                if (!TableExists(oracleConnection, "Quadruples"))
-                    CreateQuadruplesTable(oracleConnection, new OracleConnectionStringBuilder(oracleConnection.ConnectionString));
+                if (!await TableExistsAsync(oracleConnection, "Quadruples"))
+                    await CreateQuadruplesTableAsync(oracleConnection, new OracleConnectionStringBuilder(oracleConnection.ConnectionString));
             }
         }
 
         /// <summary>
         /// Checks if a table with the given name exists in the schema of the connecting user
         /// </summary>
-        private bool TableExists(OracleConnection connection, string tableName)
+        private static async Task<bool> TableExistsAsync(OracleConnection connection, string tableName)
         {
             try
             {
                 //USER_TABLES lists only the schema of the connecting user: the one the store reads and writes
+#if NET8_0_OR_GREATER
+                await
+#endif
                 using (OracleCommand command = new OracleCommand("SELECT COUNT(*) FROM USER_TABLES WHERE TABLE_NAME = :TableName", connection))
                 {
                     //Oracle stores unquoted identifiers in upper case
                     command.Parameters.Add(new OracleParameter("TableName", tableName.ToUpperInvariant()));
 
                     //The scalar is the number of tables matching the name
-                    object tableCount = command.ExecuteScalar();
+                    object tableCount = await command.ExecuteScalarAsync();
 
                     //At least one matching table means the schema is already in place
                     return Convert.ToInt32(tableCount) > 0;
@@ -85,27 +92,30 @@ namespace RDFSharp.Extensions.Oracle
         /// <summary>
         /// Creates the Quadruples table together with the indexes that serve the CSPOL selection patterns
         /// </summary>
-        private void CreateQuadruplesTable(OracleConnection connection, OracleConnectionStringBuilder connectionBuilder)
+        private static async Task CreateQuadruplesTableAsync(OracleConnection connection, OracleConnectionStringBuilder connectionBuilder)
         {
             //The table is created in the schema of the connecting user which is the one the store queries
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (OracleCommand createCommand = new OracleCommand($"CREATE TABLE {connectionBuilder.UserID}.QUADRUPLES(QUADRUPLEID NUMBER(19, 0) NOT NULL ENABLE,TRIPLEFLAVOR NUMBER(10, 0) NOT NULL ENABLE,CONTEXTID NUMBER(19, 0) NOT NULL ENABLE,CONTEXT VARCHAR2(1000) NOT NULL ENABLE,SUBJECTID NUMBER(19, 0) NOT NULL ENABLE,SUBJECT VARCHAR2(1000) NOT NULL ENABLE,PREDICATEID NUMBER(19, 0) NOT NULL ENABLE,PREDICATE VARCHAR2(1000) NOT NULL ENABLE,OBJECTID NUMBER(19, 0) NOT NULL ENABLE,OBJECT VARCHAR2(1000) NOT NULL ENABLE,PRIMARY KEY(QUADRUPLEID) ENABLE)", connection))
             {
                 //Oracle accepts one statement per execution so the table and each index get their own command text
-                createCommand.ExecuteNonQuery();
+                await createCommand.ExecuteNonQueryAsync();
                 createCommand.CommandText = $"CREATE INDEX {connectionBuilder.UserID}.IDX_CONTEXTID ON {connectionBuilder.UserID}.QUADRUPLES(CONTEXTID)";
-                createCommand.ExecuteNonQuery();
+                await createCommand.ExecuteNonQueryAsync();
                 createCommand.CommandText = $"CREATE INDEX {connectionBuilder.UserID}.IDX_SUBJECTID ON {connectionBuilder.UserID}.QUADRUPLES(SUBJECTID)";
-                createCommand.ExecuteNonQuery();
+                await createCommand.ExecuteNonQueryAsync();
                 createCommand.CommandText = $"CREATE INDEX {connectionBuilder.UserID}.IDX_PREDICATEID ON {connectionBuilder.UserID}.QUADRUPLES(PREDICATEID)";
-                createCommand.ExecuteNonQuery();
+                await createCommand.ExecuteNonQueryAsync();
                 createCommand.CommandText = $"CREATE INDEX {connectionBuilder.UserID}.IDX_OBJECTID ON {connectionBuilder.UserID}.QUADRUPLES(OBJECTID,TRIPLEFLAVOR)";
-                createCommand.ExecuteNonQuery();
+                await createCommand.ExecuteNonQueryAsync();
                 createCommand.CommandText = $"CREATE INDEX {connectionBuilder.UserID}.IDX_SUBJECTID_PREDICATEID ON {connectionBuilder.UserID}.QUADRUPLES(SUBJECTID,PREDICATEID)";
-                createCommand.ExecuteNonQuery();
+                await createCommand.ExecuteNonQueryAsync();
                 createCommand.CommandText = $"CREATE INDEX {connectionBuilder.UserID}.IDX_SUBJECTID_OBJECTID ON {connectionBuilder.UserID}.QUADRUPLES(SUBJECTID,OBJECTID,TRIPLEFLAVOR)";
-                createCommand.ExecuteNonQuery();
+                await createCommand.ExecuteNonQueryAsync();
                 createCommand.CommandText = $"CREATE INDEX {connectionBuilder.UserID}.IDX_PREDICATEID_OBJECTID ON {connectionBuilder.UserID}.QUADRUPLES(PREDICATEID,OBJECTID,TRIPLEFLAVOR)";
-                createCommand.ExecuteNonQuery();
+                await createCommand.ExecuteNonQueryAsync();
             }
         }
     }

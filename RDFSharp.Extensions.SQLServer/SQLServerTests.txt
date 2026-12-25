@@ -6,7 +6,7 @@ using RDFSharp.Store;
 using Xunit;
 
 //Setup
-RDFSQLServerStore sqlServerStore = new RDFSQLServerStore(@"Server=LOCALHOST\SQLExpress;Integrated Security=true;Encrypt=True;TrustServerCertificate=True;");
+RDFSQLServerStore sqlServerStore = new RDFSQLServerStore("Server=localhost,1433;User Id=sa;Password=Rdf#Sharp2026;Encrypt=True;TrustServerCertificate=True;");
 Assert.NotNull(sqlServerStore);
 Assert.Equal("SQLSERVER", sqlServerStore.StoreType);
 
@@ -193,3 +193,8 @@ Assert.Equal(0, sqlServerStore.QuadruplesCount);
 Assert.Equal(0, await sqlServerStore.QuadruplesCountAsync);
 Assert.True(sqlServerStore.SelectQuadruples().Count == 0);
 Assert.True(sqlServerStore[null, null, null, null, null].QuadruplesCount == 0);
+
+//Dispose
+if ((object)sqlServerStore is IAsyncDisposable asyncDisposableStore)
+    await asyncDisposableStore.DisposeAsync(); //Only the .NET8+ builds are asynchronously disposable
+sqlServerStore.Dispose(); //Disposing an already disposed store is harmless

@@ -192,10 +192,16 @@ namespace RDFSharp.Extensions.SQLite
                     await connection.OpenAsync();
 
                     //Ignoring the quadruples that are already stored makes merging the same graph twice harmless
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (SQLiteCommand insertCommand = new SQLiteCommand(
                         "INSERT OR IGNORE INTO Quadruples(QuadrupleID, TripleFlavor, Context, ContextID, Subject, SubjectID, Predicate, PredicateID, Object, ObjectID) VALUES (@QID, @TFV, @CTX, @CTXID, @SUBJ, @SUBJID, @PRED, @PREDID, @OBJ, @OBJID)",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters keep RDF terms out of the SQL text so that quotes in them cannot break the statement
                         insertCommand.Parameters.Add(new SQLiteParameter("QID", DbType.Int64));
                         insertCommand.Parameters.Add(new SQLiteParameter("TFV", DbType.Int32));
@@ -269,10 +275,11 @@ namespace RDFSharp.Extensions.SQLite
                     //The connection returns to the pool on the success and the failure path alike
 #if NET8_0_OR_GREATER
                     await connection.CloseAsync();
+                    await connection.DisposeAsync();
 #else
                     connection.Close();
-#endif
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -306,10 +313,16 @@ namespace RDFSharp.Extensions.SQLite
                     await connection.OpenAsync();
 
                     //Ignoring a quadruple that is already stored makes adding it twice harmless
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (SQLiteCommand insertCommand = new SQLiteCommand(
                         "INSERT OR IGNORE INTO Quadruples(QuadrupleID, TripleFlavor, Context, ContextID, Subject, SubjectID, Predicate, PredicateID, Object, ObjectID) VALUES (@QID, @TFV, @CTX, @CTXID, @SUBJ, @SUBJID, @PRED, @PREDID, @OBJ, @OBJID)",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters keep RDF terms out of the SQL text so that quotes in them cannot break the statement
                         insertCommand.Parameters.Add(new SQLiteParameter("QID", DbType.Int64));
                         insertCommand.Parameters.Add(new SQLiteParameter("TFV", DbType.Int32));
@@ -380,10 +393,11 @@ namespace RDFSharp.Extensions.SQLite
                     //The connection returns to the pool on the success and the failure path alike
 #if NET8_0_OR_GREATER
                     await connection.CloseAsync();
+                    await connection.DisposeAsync();
 #else
                     connection.Close();
-#endif
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -419,8 +433,14 @@ namespace RDFSharp.Extensions.SQLite
                     await connection.OpenAsync();
 
                     //The quadruple ID is the primary key so exactly the given quadruple is deleted
-                    using (SQLiteCommand deleteCommand = new SQLiteCommand("DELETE FROM Quadruples WHERE QuadrupleID = @QID", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                    await
+#endif
+                    using (SQLiteCommand deleteCommand = new SQLiteCommand("DELETE FROM Quadruples WHERE QuadrupleID = @QID", connection))
                     {
+                        //A stalled delete is abandoned once the delete timeout of the store options expires
+                        deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                         //A typed parameter keeps the key out of the SQL text
                         deleteCommand.Parameters.Add(new SQLiteParameter("QID", DbType.Int64));
                         deleteCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -471,10 +491,11 @@ namespace RDFSharp.Extensions.SQLite
                     //The connection returns to the pool on the success and the failure path alike
 #if NET8_0_OR_GREATER
                     await connection.CloseAsync();
+                    await connection.DisposeAsync();
 #else
                     connection.Close();
-#endif
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -513,8 +534,14 @@ namespace RDFSharp.Extensions.SQLite
                 await connection.OpenAsync();
 
                 //The command text is composed later from the accessors that are given
-                using (SQLiteCommand deleteCommand = new SQLiteCommand(connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (SQLiteCommand deleteCommand = new SQLiteCommand(connection))
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //The WHERE clause and its parameters follow the CSPOL accessors that are not null
                     PrepareSelectDeleteCommand(deleteCommand, "DELETE FROM Quadruples", c, s, p, o, l);
 
@@ -536,11 +563,7 @@ namespace RDFSharp.Extensions.SQLite
                     deleteCommand.Transaction = transaction;
 
                     //No match is not an error: removing nothing leaves the store as requested
-#if NET8_0_OR_GREATER
                     await deleteCommand.ExecuteNonQueryAsync();
-#else
-                    deleteCommand.ExecuteNonQuery();
-#endif
 
                     //Other connections stop seeing the removed quadruples only from this commit on
 #if NET8_0_OR_GREATER
@@ -568,10 +591,11 @@ namespace RDFSharp.Extensions.SQLite
                 //The connection returns to the pool on the success and the failure path alike
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
 
             //The store itself is handed back so that calls can be chained
@@ -601,8 +625,14 @@ namespace RDFSharp.Extensions.SQLite
                 await connection.OpenAsync();
 
                 //Without a WHERE clause the delete empties the whole Quadruples table
-                using (SQLiteCommand deleteCommand = new SQLiteCommand("DELETE FROM Quadruples", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (SQLiteCommand deleteCommand = new SQLiteCommand("DELETE FROM Quadruples", connection))
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //The statement is compiled before any change is attempted so that a malformed one fails early
 #if NET8_0_OR_GREATER
                     await deleteCommand.PrepareAsync();
@@ -649,10 +679,11 @@ namespace RDFSharp.Extensions.SQLite
                 //The connection returns to the pool on the success and the failure path alike
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -682,8 +713,14 @@ namespace RDFSharp.Extensions.SQLite
                 await connection.OpenAsync();
 
                 //The EXISTS probe stops at the first match on the primary key instead of counting rows
-                using (SQLiteCommand selectCommand = new SQLiteCommand("SELECT EXISTS(SELECT 1 FROM Quadruples WHERE QuadrupleID = @QID)", connection) { CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (SQLiteCommand selectCommand = new SQLiteCommand("SELECT EXISTS(SELECT 1 FROM Quadruples WHERE QuadrupleID = @QID)", connection))
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //A typed parameter keeps the key out of the SQL text
                     selectCommand.Parameters.Add(new SQLiteParameter("QID", DbType.Int64));
                     selectCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -696,11 +733,7 @@ namespace RDFSharp.Extensions.SQLite
 #endif
 
                     //The probe yields 1 when a row carries the quadruple ID and 0 otherwise
-#if NET8_0_OR_GREATER
                     int existsFlag = int.Parse((await selectCommand.ExecuteScalarAsync()).ToString());
-#else
-                    int existsFlag = int.Parse(selectCommand.ExecuteScalar().ToString());
-#endif
 
                     return existsFlag == 1;
                 }
@@ -715,10 +748,11 @@ namespace RDFSharp.Extensions.SQLite
                 //The connection returns to the pool on the success and the failure path alike
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
 
@@ -753,20 +787,25 @@ namespace RDFSharp.Extensions.SQLite
                 await connection.OpenAsync();
 
                 //The command text is composed later from the accessors that are given
-                using (SQLiteCommand selectCommand = new SQLiteCommand(connection) { CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (SQLiteCommand selectCommand = new SQLiteCommand(connection))
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //The columns are listed in the order that ParseQuadruple reads them (flavor, context, subject, predicate, object)
                     PrepareSelectDeleteCommand(selectCommand, "SELECT TripleFlavor, Context, Subject, Predicate, Object FROM Quadruples", c, s, p, o, l);
 
                     //The reader is released as soon as the rows are consumed so that the connection can close
 #if NET8_0_OR_GREATER
-                    using (SQLiteDataReader quadrupleReader = (SQLiteDataReader)await selectCommand.ExecuteReaderAsync(CommandBehavior.Default))
-#else
-                    using (SQLiteDataReader quadrupleReader = selectCommand.ExecuteReader(CommandBehavior.Default))
+                    await
 #endif
+                    using (SQLiteDataReader quadrupleReader = (SQLiteDataReader)await selectCommand.ExecuteReaderAsync(CommandBehavior.Default))
                     {
                         //Every row is turned back into a quadruple by the RDFSharp parser
-                        while (quadrupleReader.Read())
+                        while (await quadrupleReader.ReadAsync())
                             selectedQuadruples.Add(RDFStoreUtilities.ParseQuadruple(quadrupleReader));
                     }
                 }
@@ -781,10 +820,11 @@ namespace RDFSharp.Extensions.SQLite
                 //The connection returns to the pool on the success and the failure path alike
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
 
             return selectedQuadruples;
@@ -804,14 +844,16 @@ namespace RDFSharp.Extensions.SQLite
                 await connection.OpenAsync();
 
                 //Counting every row of the Quadruples table gives the size of the store
-                using (SQLiteCommand selectCommand = new SQLiteCommand("SELECT COUNT(*) FROM Quadruples", connection) { CommandTimeout = Options.SelectTimeout })
-                {
-                    //The driver returns the count as an object that is parsed back to a number
 #if NET8_0_OR_GREATER
-                    long quadruplesCount = long.Parse((await selectCommand.ExecuteScalarAsync()).ToString());
-#else
-                    long quadruplesCount = long.Parse(selectCommand.ExecuteScalar().ToString());
+                await
 #endif
+                using (SQLiteCommand selectCommand = new SQLiteCommand("SELECT COUNT(*) FROM Quadruples", connection))
+                {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
+                    //The driver returns the count as an object that is parsed back to a number
+                    long quadruplesCount = long.Parse((await selectCommand.ExecuteScalarAsync()).ToString());
 
                     return quadruplesCount;
                 }
@@ -826,10 +868,11 @@ namespace RDFSharp.Extensions.SQLite
                 //The connection returns to the pool on the success and the failure path alike
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
 #endregion
@@ -849,6 +892,9 @@ namespace RDFSharp.Extensions.SQLite
                 await connection.OpenAsync();
 
                 //VACUUM rebuilds the database file to reclaim the space of the deleted quadruples
+#if NET8_0_OR_GREATER
+                await
+#endif
                 using (SQLiteCommand optimizeCommand = new SQLiteCommand("VACUUM", connection))
                 {
                     //The file shrinks back to the size of the quadruples still stored
@@ -865,10 +911,11 @@ namespace RDFSharp.Extensions.SQLite
                 //The connection returns to the pool on the success and the failure path alike
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -877,7 +924,7 @@ namespace RDFSharp.Extensions.SQLite
         /// <summary>
         /// Composes the WHERE clause and the parameters of the command from the given CSPOL accessors
         /// </summary>
-        private void PrepareSelectDeleteCommand(SQLiteCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
+        private static void PrepareSelectDeleteCommand(SQLiteCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
         {
             //Collects one condition per accessor that is given so that they can be combined with AND
             List<string> conditions = new List<string>();

@@ -193,3 +193,8 @@ Assert.Equal(0, pgsqlStore.QuadruplesCount);
 Assert.Equal(0, await pgsqlStore.QuadruplesCountAsync);
 Assert.True(pgsqlStore.SelectQuadruples().Count == 0);
 Assert.True(pgsqlStore[null, null, null, null, null].QuadruplesCount == 0);
+
+//Dispose
+if ((object)pgsqlStore is IAsyncDisposable asyncDisposableStore)
+    await asyncDisposableStore.DisposeAsync(); //Only the .NET8+ builds are asynchronously disposable
+pgsqlStore.Dispose(); //Disposing an already disposed store is harmless

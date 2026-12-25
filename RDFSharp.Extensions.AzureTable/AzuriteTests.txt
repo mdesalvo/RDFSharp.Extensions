@@ -190,3 +190,8 @@ Assert.Equal(0, azStore.QuadruplesCount);
 Assert.Equal(0, await azStore.QuadruplesCountAsync);
 Assert.True(azStore.SelectQuadruples().Count == 0);
 Assert.True(azStore[null, null, null, null, null].QuadruplesCount == 0);
+
+//Dispose
+if ((object)azStore is IAsyncDisposable asyncDisposableStore)
+    await asyncDisposableStore.DisposeAsync(); //Only the .NET8+ builds are asynchronously disposable
+azStore.Dispose(); //Disposing an already disposed store is harmless

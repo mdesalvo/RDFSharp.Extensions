@@ -194,10 +194,16 @@ namespace RDFSharp.Extensions.PostgreSQL
                     await connection.OpenAsync();
 
                     //Ignoring the quadruples that are already stored makes merging the same graph twice harmless
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (NpgsqlCommand insertCommand = new NpgsqlCommand(
                         "INSERT INTO quadruples(quadrupleid, tripleflavor, context, contextid, subject, subjectid, predicate, predicateid, object, objectid) VALUES (@QID, @TFV, @CTX, @CTXID, @SUBJ, @SUBJID, @PRED, @PREDID, @OBJ, @OBJID) ON CONFLICT (quadrupleid) DO NOTHING",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters keep RDF terms out of the SQL text so that quotes in them cannot break the statement
                         insertCommand.Parameters.Add(new NpgsqlParameter("QID", NpgsqlDbType.Bigint));
                         insertCommand.Parameters.Add(new NpgsqlParameter("TFV", NpgsqlDbType.Integer));
@@ -214,7 +220,11 @@ namespace RDFSharp.Extensions.PostgreSQL
                         await insertCommand.PrepareAsync();
 
                         //All the inserts of the graph commit together or not at all
+#if NET8_0_OR_GREATER
+                        transaction = await connection.BeginTransactionAsync();
+#else
                         transaction = connection.BeginTransaction();
+#endif
 
                         //The command must join the transaction explicitly or its inserts would commit on their own
                         insertCommand.Transaction = transaction;
@@ -288,10 +298,16 @@ namespace RDFSharp.Extensions.PostgreSQL
                     await connection.OpenAsync();
 
                     //Ignoring a quadruple that is already stored makes adding it twice harmless
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (NpgsqlCommand insertCommand = new NpgsqlCommand(
                         "INSERT INTO quadruples(quadrupleid, tripleflavor, context, contextid, subject, subjectid, predicate, predicateid, object, objectid) VALUES (@QID, @TFV, @CTX, @CTXID, @SUBJ, @SUBJID, @PRED, @PREDID, @OBJ, @OBJID) ON CONFLICT (quadrupleid) DO NOTHING",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters keep RDF terms out of the SQL text so that quotes in them cannot break the statement
                         insertCommand.Parameters.Add(new NpgsqlParameter("QID", NpgsqlDbType.Bigint));
                         insertCommand.Parameters.Add(new NpgsqlParameter("TFV", NpgsqlDbType.Integer));
@@ -320,7 +336,11 @@ namespace RDFSharp.Extensions.PostgreSQL
                         await insertCommand.PrepareAsync();
 
                         //The insert is atomic so that a failure leaves the store untouched
+#if NET8_0_OR_GREATER
+                        transaction = await connection.BeginTransactionAsync();
+#else
                         transaction = connection.BeginTransaction();
+#endif
 
                         //The command must join the transaction explicitly or its insert would commit on its own
                         insertCommand.Transaction = transaction;
@@ -381,8 +401,14 @@ namespace RDFSharp.Extensions.PostgreSQL
                     await connection.OpenAsync();
 
                     //The quadruple ID is the primary key so exactly the given quadruple is deleted
-                    using (NpgsqlCommand deleteCommand = new NpgsqlCommand("DELETE FROM quadruples WHERE quadrupleid = @QID", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                    await
+#endif
+                    using (NpgsqlCommand deleteCommand = new NpgsqlCommand("DELETE FROM quadruples WHERE quadrupleid = @QID", connection))
                     {
+                        //A stalled delete is abandoned once the delete timeout of the store options expires
+                        deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                         //A typed parameter keeps the key out of the SQL text
                         deleteCommand.Parameters.Add(new NpgsqlParameter("QID", NpgsqlDbType.Bigint));
                         deleteCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -391,7 +417,11 @@ namespace RDFSharp.Extensions.PostgreSQL
                         await deleteCommand.PrepareAsync();
 
                         //The delete is atomic so that a failure leaves the store untouched
+#if NET8_0_OR_GREATER
+                        transaction = await connection.BeginTransactionAsync();
+#else
                         transaction = connection.BeginTransaction();
+#endif
 
                         //The command must join the transaction explicitly or its delete would commit on its own
                         deleteCommand.Transaction = transaction;
@@ -455,8 +485,14 @@ namespace RDFSharp.Extensions.PostgreSQL
                 await connection.OpenAsync();
 
                 //The command text is composed later from the accessors that are given
-                using (NpgsqlCommand deleteCommand = new NpgsqlCommand { Connection = connection, CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (NpgsqlCommand deleteCommand = connection.CreateCommand())
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //The WHERE clause and its parameters follow the CSPOL accessors that are not null
                     PrepareSelectDeleteCommand(deleteCommand, "DELETE FROM quadruples", c, s, p, o, l);
 
@@ -464,7 +500,11 @@ namespace RDFSharp.Extensions.PostgreSQL
                     await deleteCommand.PrepareAsync();
 
                     //The delete is atomic so that a failure leaves the store untouched
+#if NET8_0_OR_GREATER
+                    transaction = await connection.BeginTransactionAsync();
+#else
                     transaction = connection.BeginTransaction();
+#endif
 
                     //The command must join the transaction explicitly or its delete would commit on its own
                     deleteCommand.Transaction = transaction;
@@ -519,13 +559,23 @@ namespace RDFSharp.Extensions.PostgreSQL
                 await connection.OpenAsync();
 
                 //Without a WHERE clause the delete empties the whole Quadruples table
-                using (NpgsqlCommand deleteCommand = new NpgsqlCommand("DELETE FROM quadruples", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (NpgsqlCommand deleteCommand = new NpgsqlCommand("DELETE FROM quadruples", connection))
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //The statement is compiled before any change is attempted so that a malformed one fails early
                     await deleteCommand.PrepareAsync();
 
                     //The clear is atomic so that a failure never leaves the store half emptied
+#if NET8_0_OR_GREATER
+                    transaction = await connection.BeginTransactionAsync();
+#else
                     transaction = connection.BeginTransaction();
+#endif
 
                     //The command must join the transaction explicitly or its delete would commit on its own
                     deleteCommand.Transaction = transaction;
@@ -580,8 +630,14 @@ namespace RDFSharp.Extensions.PostgreSQL
                 await connection.OpenAsync();
 
                 //The EXISTS probe stops at the first match on the primary key instead of counting rows
-                using (NpgsqlCommand selectCommand = new NpgsqlCommand("SELECT COUNT(1) WHERE EXISTS(SELECT 1 FROM quadruples WHERE quadrupleid = @QID)", connection) { CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (NpgsqlCommand selectCommand = new NpgsqlCommand("SELECT COUNT(1) WHERE EXISTS(SELECT 1 FROM quadruples WHERE quadrupleid = @QID)", connection))
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //A typed parameter keeps the key out of the SQL text
                     selectCommand.Parameters.Add(new NpgsqlParameter("QID", NpgsqlDbType.Bigint));
                     selectCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -639,16 +695,25 @@ namespace RDFSharp.Extensions.PostgreSQL
                 await connection.OpenAsync();
 
                 //The command text is composed later from the accessors that are given
-                using (NpgsqlCommand selectCommand = new NpgsqlCommand { Connection = connection, CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (NpgsqlCommand selectCommand = connection.CreateCommand())
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //The columns are listed in the order that ParseQuadruple reads them (flavor, context, subject, predicate, object)
                     PrepareSelectDeleteCommand(selectCommand, "SELECT tripleflavor, context, subject, predicate, object FROM quadruples", c, s, p, o, l);
 
                     //The reader is released as soon as the rows are consumed so that the connection can close
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (NpgsqlDataReader quadrupleReader = await selectCommand.ExecuteReaderAsync(CommandBehavior.Default))
                     {
                         //Every row is turned back into a quadruple by the RDFSharp parser
-                        while (quadrupleReader.Read())
+                        while (await quadrupleReader.ReadAsync())
                             selectedQuadruples.Add(RDFStoreUtilities.ParseQuadruple(quadrupleReader));
                     }
                 }
@@ -682,8 +747,14 @@ namespace RDFSharp.Extensions.PostgreSQL
                 await connection.OpenAsync();
 
                 //Counting every row of the Quadruples table gives the size of the store
-                using (NpgsqlCommand selectCommand = new NpgsqlCommand("SELECT COUNT(*) FROM quadruples", connection) { CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (NpgsqlCommand selectCommand = new NpgsqlCommand("SELECT COUNT(*) FROM quadruples", connection))
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //The driver returns the count as an object that is parsed back to a number
                     long quadruplesCount = long.Parse((await selectCommand.ExecuteScalarAsync(CancellationToken.None)).ToString());
 
@@ -719,8 +790,14 @@ namespace RDFSharp.Extensions.PostgreSQL
                 await connection.OpenAsync();
 
                 //VACUUM ANALYZE reclaims the space of the dead rows and refreshes the statistics that the query planner relies on
-                using (NpgsqlCommand optimizeCommand = new NpgsqlCommand("VACUUM ANALYZE quadruples", connection) { CommandTimeout = 120 })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (NpgsqlCommand optimizeCommand = new NpgsqlCommand("VACUUM ANALYZE quadruples", connection))
                 {
+                    //Vacuuming a large table can outlast the default timeout of the driver
+                    optimizeCommand.CommandTimeout = 120;
+
                     //Dead rows left by removals stop weighing on the scans of later selects
                     await optimizeCommand.ExecuteNonQueryAsync();
                 }
@@ -745,7 +822,7 @@ namespace RDFSharp.Extensions.PostgreSQL
         /// <summary>
         /// Composes the WHERE clause and the parameters of the command from the given CSPOL accessors
         /// </summary>
-        private void PrepareSelectDeleteCommand(NpgsqlCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
+        private static void PrepareSelectDeleteCommand(NpgsqlCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
         {
             //Collects one condition per accessor that is given so that they can be combined with AND
             List<string> conditions = new List<string>();

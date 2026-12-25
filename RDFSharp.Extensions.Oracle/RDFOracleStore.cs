@@ -86,7 +86,7 @@ namespace RDFSharp.Extensions.Oracle
             {
                 //The manager creates the Quadruples table and its indexes when the schema is still empty
                 RDFOracleStoreManager oracleStoreManager = new RDFOracleStoreManager(oracleConnectionString);
-                oracleStoreManager.EnsureQuadruplesTableExists();
+                oracleStoreManager.EnsureQuadruplesTableExistsAsync().GetAwaiter().GetResult();
 
                 //The identity of the store is assigned only after the schema is guaranteed to exist
                 StoreType = "ORACLE";
@@ -187,10 +187,16 @@ namespace RDFSharp.Extensions.Oracle
                     await connection.OpenAsync();
 
                     //The insert is qualified with the schema owner since the table lives in the schema of the connecting user
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (OracleCommand insertCommand = new OracleCommand(
                         $"INSERT INTO {ConnectionBuilder.UserID}.QUADRUPLES(QUADRUPLEID, TRIPLEFLAVOR, CONTEXT, CONTEXTID, SUBJECT, SUBJECTID, PREDICATE, PREDICATEID, OBJECT, OBJECTID) VALUES (:QID, :TFV, :CTX, :CTXID, :SUBJ, :SUBJID, :PRED, :PREDID, :OBJ, :OBJID)",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters let the prepared statement be reused for every triple of the graph
                         insertCommand.Parameters.Add(new OracleParameter("QID", OracleDbType.Int64));
                         insertCommand.Parameters.Add(new OracleParameter("TFV", OracleDbType.Int32));
@@ -273,10 +279,11 @@ namespace RDFSharp.Extensions.Oracle
                     //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                     await connection.CloseAsync();
+                    await connection.DisposeAsync();
 #else
                     connection.Close();
-#endif
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -309,10 +316,16 @@ namespace RDFSharp.Extensions.Oracle
                     await connection.OpenAsync();
 
                     //The insert is qualified with the schema owner since the table lives in the schema of the connecting user
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (OracleCommand insertCommand = new OracleCommand(
                         $"INSERT INTO {ConnectionBuilder.UserID}.QUADRUPLES(QUADRUPLEID, TRIPLEFLAVOR, CONTEXT, CONTEXTID, SUBJECT, SUBJECTID, PREDICATE, PREDICATEID, OBJECT, OBJECTID) VALUES (:QID, :TFV, :CTX, :CTXID, :SUBJ, :SUBJID, :PRED, :PREDID, :OBJ, :OBJID)",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters keep RDF terms out of the SQL text since they may contain quotes
                         insertCommand.Parameters.Add(new OracleParameter("QID", OracleDbType.Int64));
                         insertCommand.Parameters.Add(new OracleParameter("TFV", OracleDbType.Int32));
@@ -392,10 +405,11 @@ namespace RDFSharp.Extensions.Oracle
                     //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                     await connection.CloseAsync();
+                    await connection.DisposeAsync();
 #else
                     connection.Close();
-#endif
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -431,8 +445,14 @@ namespace RDFSharp.Extensions.Oracle
                     await connection.OpenAsync();
 
                     //The quadruple is addressed by its unique hash which is the primary key of the table
-                    using (OracleCommand deleteCommand = new OracleCommand($"DELETE FROM {ConnectionBuilder.UserID}.QUADRUPLES WHERE QUADRUPLEID = :QID", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                    await
+#endif
+                    using (OracleCommand deleteCommand = new OracleCommand($"DELETE FROM {ConnectionBuilder.UserID}.QUADRUPLES WHERE QUADRUPLEID = :QID", connection))
                     {
+                        //A stalled delete is abandoned once the delete timeout of the store options expires
+                        deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                         //A typed parameter keeps the hash out of the SQL text
                         deleteCommand.Parameters.Add(new OracleParameter("QID", OracleDbType.Int64));
                         deleteCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -484,10 +504,11 @@ namespace RDFSharp.Extensions.Oracle
                     //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                     await connection.CloseAsync();
+                    await connection.DisposeAsync();
 #else
                     connection.Close();
-#endif
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -523,8 +544,14 @@ namespace RDFSharp.Extensions.Oracle
                 await connection.OpenAsync();
 
                 //The command text and parameters depend on which CSPOL accessors are given
-                using (OracleCommand deleteCommand = new OracleCommand { Connection = connection, CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (OracleCommand deleteCommand = connection.CreateCommand())
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //Composes the WHERE clause so that only the quadruples matching the given accessors are removed
                     PrepareSelectDeleteCommand(deleteCommand, $"DELETE FROM {ConnectionBuilder.UserID}.QUADRUPLES", c, s, p, o, l);
 
@@ -575,10 +602,11 @@ namespace RDFSharp.Extensions.Oracle
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
 
             //The store itself is handed back so that calls can be chained
@@ -607,8 +635,14 @@ namespace RDFSharp.Extensions.Oracle
                 await connection.OpenAsync();
 
                 //The delete has no WHERE clause because every quadruple of every context must go
-                using (OracleCommand deleteCommand = new OracleCommand($"DELETE FROM {ConnectionBuilder.UserID}.QUADRUPLES", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (OracleCommand deleteCommand = new OracleCommand($"DELETE FROM {ConnectionBuilder.UserID}.QUADRUPLES", connection))
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //Preparing lets Oracle validate the statement before the data is touched
 #if NET8_0_OR_GREATER
                     await deleteCommand.PrepareAsync();
@@ -656,10 +690,11 @@ namespace RDFSharp.Extensions.Oracle
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
 
@@ -689,8 +724,14 @@ namespace RDFSharp.Extensions.Oracle
                 await connection.OpenAsync();
 
                 //EXISTS lets Oracle stop at the first match instead of counting rows
-                using (OracleCommand selectCommand = new OracleCommand($"SELECT CASE WHEN EXISTS (SELECT 1 FROM {ConnectionBuilder.UserID}.QUADRUPLES WHERE QUADRUPLEID = :QID) THEN 1 ELSE 0 END FROM DUAL", connection) { CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (OracleCommand selectCommand = new OracleCommand($"SELECT CASE WHEN EXISTS (SELECT 1 FROM {ConnectionBuilder.UserID}.QUADRUPLES WHERE QUADRUPLEID = :QID) THEN 1 ELSE 0 END FROM DUAL", connection))
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //A typed parameter keeps the hash out of the SQL text
                     selectCommand.Parameters.Add(new OracleParameter("QID", OracleDbType.Int64));
                     selectCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -718,10 +759,11 @@ namespace RDFSharp.Extensions.Oracle
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
 
@@ -755,16 +797,25 @@ namespace RDFSharp.Extensions.Oracle
                 await connection.OpenAsync();
 
                 //The command text and parameters depend on which CSPOL accessors are given
-                using (OracleCommand selectCommand = new OracleCommand { Connection = connection, CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (OracleCommand selectCommand = connection.CreateCommand())
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //Composes the WHERE clause so that only the quadruples matching the given accessors are read
                     PrepareSelectDeleteCommand(selectCommand, $"SELECT TRIPLEFLAVOR, CONTEXT, SUBJECT, PREDICATE, OBJECT FROM {ConnectionBuilder.UserID}.QUADRUPLES", c, s, p, o, l);
 
                     //The reader streams the matching rows without loading them all in memory first
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (OracleDataReader quadruplesReader = (OracleDataReader)await selectCommand.ExecuteReaderAsync(CommandBehavior.Default))
                     {
                         //Every row is turned back into the RDF quadruple it was stored from
-                        while (quadruplesReader.Read())
+                        while (await quadruplesReader.ReadAsync())
                             selectedQuadruples.Add(RDFStoreUtilities.ParseQuadruple(quadruplesReader));
                     }
                 }
@@ -779,10 +830,11 @@ namespace RDFSharp.Extensions.Oracle
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
 
             return selectedQuadruples;
@@ -801,8 +853,14 @@ namespace RDFSharp.Extensions.Oracle
                 await connection.OpenAsync();
 
                 //The count spans every context since the store is a single table of quadruples
-                using (OracleCommand selectCommand = new OracleCommand($"SELECT COUNT(*) FROM {ConnectionBuilder.UserID}.QUADRUPLES", connection) { CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (OracleCommand selectCommand = new OracleCommand($"SELECT COUNT(*) FROM {ConnectionBuilder.UserID}.QUADRUPLES", connection))
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //The scalar is the number of rows of the Quadruples table
                     long quadruplesCount = long.Parse((await selectCommand.ExecuteScalarAsync()).ToString());
 
@@ -818,10 +876,11 @@ namespace RDFSharp.Extensions.Oracle
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -840,6 +899,9 @@ namespace RDFSharp.Extensions.Oracle
                 await connection.OpenAsync();
 
                 //Rebuilding the indexes restores their efficiency after many inserts and deletes
+#if NET8_0_OR_GREATER
+                await
+#endif
                 using (OracleCommand optimizeCommand = new OracleCommand($"ALTER INDEX {ConnectionBuilder.UserID}.IDX_CONTEXTID REBUILD", connection))
                 {
                     //Oracle accepts one statement per execution so each index is rebuilt by its own command text
@@ -868,10 +930,11 @@ namespace RDFSharp.Extensions.Oracle
                 //The connection goes back to the pool on both the success and the failure path
 #if NET8_0_OR_GREATER
                 await connection.CloseAsync();
+                await connection.DisposeAsync();
 #else
                 connection.Close();
-#endif
                 connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -880,7 +943,7 @@ namespace RDFSharp.Extensions.Oracle
         /// <summary>
         /// Composes the WHERE clause and the parameters of a select or delete command from the given CSPOL accessors
         /// </summary>
-        private void PrepareSelectDeleteCommand(OracleCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
+        private static void PrepareSelectDeleteCommand(OracleCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
         {
             //Collects one condition per given accessor so that unset accessors act as wildcards
             List<string> conditions = new List<string>();

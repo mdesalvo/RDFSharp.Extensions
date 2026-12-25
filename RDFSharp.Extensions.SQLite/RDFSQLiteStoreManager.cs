@@ -61,6 +61,9 @@ namespace RDFSharp.Extensions.SQLite
             if (File.Exists(dataSource))
             {
                 //An existing file is only probed so that an unreachable or unreadable database fails here
+#if NET8_0_OR_GREATER
+                await
+#endif
                 using (SQLiteConnection sqliteConnection = new SQLiteConnection(_connectionString))
                     await sqliteConnection.OpenAsync();
             }
@@ -84,6 +87,9 @@ namespace RDFSharp.Extensions.SQLite
         private async Task EnsureQuadruplesTableExistsAsync()
         {
             //The connection lives only for the schema check and is returned to the pool afterwards
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (SQLiteConnection sqliteConnection = new SQLiteConnection(_connectionString))
             {
                 //The probe and the creation both need an open connection
@@ -98,9 +104,12 @@ namespace RDFSharp.Extensions.SQLite
         /// <summary>
         /// Checks if the table with the given name exists in the SQLite database
         /// </summary>
-        private async Task<bool> TableExistsAsync(SQLiteConnection sqliteConnection, string tableName)
+        private static async Task<bool> TableExistsAsync(SQLiteConnection sqliteConnection, string tableName)
         {
             //The sqlite_master catalog lists every table of the database file
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (SQLiteCommand command = new SQLiteCommand($"SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='{tableName}'", sqliteConnection))
             {
                 //The catalog returns how many tables carry the given name
@@ -114,9 +123,12 @@ namespace RDFSharp.Extensions.SQLite
         /// <summary>
         /// Creates the Quadruples table and the indexes which serve the CSPOL patterns
         /// </summary>
-        private async Task CreateQuadruplesTableAsync(SQLiteConnection sqliteConnection)
+        private static async Task CreateQuadruplesTableAsync(SQLiteConnection sqliteConnection)
         {
             //All the schema statements share one command and run on the connection of the caller
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (SQLiteCommand createCommand = sqliteConnection.CreateCommand())
             {
                 //The quadruple hash is the primary key while the plain columns keep the RDF values and the ID columns the hashes for lookups

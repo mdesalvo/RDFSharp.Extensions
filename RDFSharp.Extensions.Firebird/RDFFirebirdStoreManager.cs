@@ -61,6 +61,9 @@ namespace RDFSharp.Extensions.Firebird
             try
             {
                 //A successful connection proves that the database exists wherever the server lives
+#if NET8_0_OR_GREATER
+                await
+#endif
                 using (FbConnection fbConnection = new FbConnection(_connectionString))
                     await fbConnection.OpenAsync();
             }
@@ -99,6 +102,9 @@ namespace RDFSharp.Extensions.Firebird
         private async Task EnsureQuadruplesTableExistsAsync()
         {
             //The connection lives only for the schema check so it is disposed even when the creation fails
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (FbConnection fbConnection = new FbConnection(_connectionString))
             {
                 //The existence check and the creation both need an open connection
@@ -118,6 +124,9 @@ namespace RDFSharp.Extensions.Firebird
             try
             {
                 //The system catalog lists the tables of the database while the system flag filters out the internal ones
+#if NET8_0_OR_GREATER
+                await
+#endif
                 using (FbCommand command = new FbCommand("SELECT COUNT(*) FROM RDB$RELATIONS WHERE RDB$RELATION_NAME = @TableName AND RDB$SYSTEM_FLAG = 0", connection))
                 {
                     //Firebird stores unquoted identifiers in upper case
@@ -143,8 +152,14 @@ namespace RDFSharp.Extensions.Firebird
         private async Task CreateQuadruplesTableAsync(FbConnection connection)
         {
             //The command is released even when one of the statements fails and leaves the schema half built
-            using (FbCommand createCommand = new FbCommand("CREATE TABLE Quadruples (QuadrupleID BIGINT NOT NULL PRIMARY KEY, TripleFlavor INTEGER NOT NULL, Context VARCHAR(1000) NOT NULL, ContextID BIGINT NOT NULL, Subject VARCHAR(1000) NOT NULL, SubjectID BIGINT NOT NULL, Predicate VARCHAR(1000) NOT NULL, PredicateID BIGINT NOT NULL, Object VARCHAR(1000) NOT NULL, ObjectID BIGINT NOT NULL)", connection) { CommandTimeout = 120 })
+#if NET8_0_OR_GREATER
+            await
+#endif
+            using (FbCommand createCommand = new FbCommand("CREATE TABLE Quadruples (QuadrupleID BIGINT NOT NULL PRIMARY KEY, TripleFlavor INTEGER NOT NULL, Context VARCHAR(1000) NOT NULL, ContextID BIGINT NOT NULL, Subject VARCHAR(1000) NOT NULL, SubjectID BIGINT NOT NULL, Predicate VARCHAR(1000) NOT NULL, PredicateID BIGINT NOT NULL, Object VARCHAR(1000) NOT NULL, ObjectID BIGINT NOT NULL)", connection))
             {
+                //Building the table with its indexes can outlast the default timeout of the driver
+                createCommand.CommandTimeout = 120;
+
                 //The table keeps the RDF terms in the plain columns and their hashes in the ID columns used for lookups:
                 //Firebird accepts one DDL statement per execution so the table and each index get their own command text
                 await createCommand.ExecuteNonQueryAsync();

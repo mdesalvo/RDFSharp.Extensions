@@ -190,3 +190,8 @@ Assert.Equal(0, fbStore.QuadruplesCount);
 Assert.Equal(0, await fbStore.QuadruplesCountAsync);
 Assert.True(fbStore.SelectQuadruples().Count == 0);
 Assert.True(fbStore[null, null, null, null, null].QuadruplesCount == 0);
+
+//Dispose
+if ((object)fbStore is IAsyncDisposable asyncDisposableStore)
+    await asyncDisposableStore.DisposeAsync(); //Only the .NET8+ builds are asynchronously disposable
+fbStore.Dispose(); //Disposing an already disposed store is harmless

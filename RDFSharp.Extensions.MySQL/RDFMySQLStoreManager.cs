@@ -45,6 +45,9 @@ namespace RDFSharp.Extensions.MySQL
         internal async Task EnsureQuadruplesTableExistsAsync()
         {
             //The connection lives only for the schema check and is returned to the pool afterwards
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (MySqlConnection mySqlConnection = new MySqlConnection(_connectionString))
             {
                 //The probe and the creation both need an open connection
@@ -59,12 +62,15 @@ namespace RDFSharp.Extensions.MySQL
         /// <summary>
         /// Checks if the table with the given name exists in the database of the given connection
         /// </summary>
-        private async Task<bool> TableExistsAsync(MySqlConnection connection, string tableName)
+        private static async Task<bool> TableExistsAsync(MySqlConnection connection, string tableName)
         {
             //A failed probe must not abort the initialization
             try
             {
                 //The information_schema catalog lists the tables of every database so the lookup is restricted to the connected one
+#if NET8_0_OR_GREATER
+                await
+#endif
                 using (MySqlCommand command = new MySqlCommand("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = @DatabaseName AND table_name = @TableName", connection))
                 {
                     //Typed values keep the names out of the SQL text
@@ -88,9 +94,12 @@ namespace RDFSharp.Extensions.MySQL
         /// <summary>
         /// Creates the Quadruples table with the indexes which serve the CSPOL patterns
         /// </summary>
-        private async Task CreateQuadruplesTableAsync(MySqlConnection connection)
+        private static async Task CreateQuadruplesTableAsync(MySqlConnection connection)
         {
             //Table and indexes are created by one statement so that a store never exists without its indexes
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (MySqlCommand createCommand = new MySqlCommand(
                 "CREATE TABLE IF NOT EXISTS Quadruples (" +
                 "QuadrupleID BIGINT NOT NULL PRIMARY KEY, " +

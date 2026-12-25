@@ -193,3 +193,8 @@ Assert.Equal(0, sqliteStore.QuadruplesCount);
 Assert.Equal(0, await sqliteStore.QuadruplesCountAsync);
 Assert.True(sqliteStore.SelectQuadruples().Count == 0);
 Assert.True(sqliteStore[null, null, null, null, null].QuadruplesCount == 0);
+
+//Dispose
+if ((object)sqliteStore is IAsyncDisposable asyncDisposableStore)
+    await asyncDisposableStore.DisposeAsync(); //Only the .NET8+ builds are asynchronously disposable
+sqliteStore.Dispose(); //Disposing an already disposed store is harmless

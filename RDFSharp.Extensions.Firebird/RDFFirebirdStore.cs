@@ -185,10 +185,16 @@ namespace RDFSharp.Extensions.Firebird
                     await connection.OpenAsync();
 
                     //The upsert matched on the quadruple hash makes merging the same graph twice a no-op instead of a duplicate
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (FbCommand insertCommand = new FbCommand(
                         "UPDATE OR INSERT INTO Quadruples (QuadrupleID, TripleFlavor, Context, ContextID, Subject, SubjectID, Predicate, PredicateID, Object, ObjectID) VALUES (@QID, @TFV, @CTX, @CTXID, @SUBJ, @SUBJID, @PRED, @PREDID, @OBJ, @OBJID) MATCHING (QuadrupleID)",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters let the prepared statement be reused for every triple of the graph
                         insertCommand.Parameters.Add(new FbParameter("QID", FbDbType.BigInt));
                         insertCommand.Parameters.Add(new FbParameter("TFV", FbDbType.Integer));
@@ -246,7 +252,11 @@ namespace RDFSharp.Extensions.Firebird
                 {
                     //The connection goes back to the pool on both the success and the failure path
                     await connection.CloseAsync();
+#if NET8_0_OR_GREATER
+                    await connection.DisposeAsync();
+#else
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -279,10 +289,16 @@ namespace RDFSharp.Extensions.Firebird
                     await connection.OpenAsync();
 
                     //The upsert matched on the quadruple hash makes adding the same quadruple twice a no-op instead of a duplicate
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (FbCommand insertCommand = new FbCommand(
                         "UPDATE OR INSERT INTO Quadruples (QuadrupleID, TripleFlavor, Context, ContextID, Subject, SubjectID, Predicate, PredicateID, Object, ObjectID) VALUES (@QID, @TFV, @CTX, @CTXID, @SUBJ, @SUBJID, @PRED, @PREDID, @OBJ, @OBJID) MATCHING (QuadrupleID)",
-                        connection) { CommandTimeout = Options.InsertTimeout })
+                        connection))
                     {
+                        //A stalled insert is abandoned once the insert timeout of the store options expires
+                        insertCommand.CommandTimeout = Options.InsertTimeout;
+
                         //Typed parameters keep RDF terms out of the SQL text since they may contain quotes
                         insertCommand.Parameters.Add(new FbParameter("QID", FbDbType.BigInt));
                         insertCommand.Parameters.Add(new FbParameter("TFV", FbDbType.Integer));
@@ -337,7 +353,11 @@ namespace RDFSharp.Extensions.Firebird
                 {
                     //The connection goes back to the pool on both the success and the failure path
                     await connection.CloseAsync();
+#if NET8_0_OR_GREATER
+                    await connection.DisposeAsync();
+#else
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -372,8 +392,14 @@ namespace RDFSharp.Extensions.Firebird
                     await connection.OpenAsync();
 
                     //The quadruple is addressed by its unique hash which is the primary key of the table
-                    using (FbCommand deleteCommand = new FbCommand("DELETE FROM Quadruples WHERE QuadrupleID = @QID", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                    await
+#endif
+                    using (FbCommand deleteCommand = new FbCommand("DELETE FROM Quadruples WHERE QuadrupleID = @QID", connection))
                     {
+                        //A stalled delete is abandoned once the delete timeout of the store options expires
+                        deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                         //A typed parameter keeps the hash out of the SQL text
                         deleteCommand.Parameters.Add(new FbParameter("QID", FbDbType.BigInt));
                         deleteCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -408,7 +434,11 @@ namespace RDFSharp.Extensions.Firebird
                 {
                     //The connection goes back to the pool on both the success and the failure path
                     await connection.CloseAsync();
+#if NET8_0_OR_GREATER
+                    await connection.DisposeAsync();
+#else
                     connection.Dispose();
+#endif
                 }
             }
 
@@ -444,8 +474,14 @@ namespace RDFSharp.Extensions.Firebird
                 await connection.OpenAsync();
 
                 //The command text and parameters depend on which CSPOL accessors are given
-                using (FbCommand deleteCommand = new FbCommand { Connection = connection, CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (FbCommand deleteCommand = connection.CreateCommand())
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //Composes the WHERE clause so that only the quadruples matching the given accessors are removed
                     PrepareSelectDeleteCommand(deleteCommand, "DELETE FROM Quadruples", c, s, p, o, l);
 
@@ -479,7 +515,11 @@ namespace RDFSharp.Extensions.Firebird
             {
                 //The connection goes back to the pool on both the success and the failure path
                 await connection.CloseAsync();
+#if NET8_0_OR_GREATER
+                await connection.DisposeAsync();
+#else
                 connection.Dispose();
+#endif
             }
 
             //The store itself is handed back so that calls can be chained
@@ -508,8 +548,14 @@ namespace RDFSharp.Extensions.Firebird
                 await connection.OpenAsync();
 
                 //The delete has no WHERE clause because every quadruple of every context must go
-                using (FbCommand deleteCommand = new FbCommand("DELETE FROM Quadruples", connection) { CommandTimeout = Options.DeleteTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (FbCommand deleteCommand = new FbCommand("DELETE FROM Quadruples", connection))
                 {
+                    //A stalled delete is abandoned once the delete timeout of the store options expires
+                    deleteCommand.CommandTimeout = Options.DeleteTimeout;
+
                     //Preparing lets Firebird validate the statement before the data is touched
                     await deleteCommand.PrepareAsync();
 
@@ -540,7 +586,11 @@ namespace RDFSharp.Extensions.Firebird
             {
                 //The connection goes back to the pool on both the success and the failure path
                 await connection.CloseAsync();
+#if NET8_0_OR_GREATER
+                await connection.DisposeAsync();
+#else
                 connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -569,8 +619,14 @@ namespace RDFSharp.Extensions.Firebird
                 await connection.OpenAsync();
 
                 //EXISTS lets Firebird stop at the first match while RDB$DATABASE supplies the single row that carries the answer
-                using (FbCommand selectCommand = new FbCommand("SELECT COUNT(1) FROM RDB$DATABASE WHERE EXISTS(SELECT 1 FROM Quadruples WHERE QuadrupleID = @QID)", connection) { CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (FbCommand selectCommand = new FbCommand("SELECT COUNT(1) FROM RDB$DATABASE WHERE EXISTS(SELECT 1 FROM Quadruples WHERE QuadrupleID = @QID)", connection))
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //A typed parameter keeps the hash out of the SQL text
                     selectCommand.Parameters.Add(new FbParameter("QID", FbDbType.BigInt));
                     selectCommand.Parameters["QID"].Value = quadruple.QuadrupleID;
@@ -593,7 +649,11 @@ namespace RDFSharp.Extensions.Firebird
             {
                 //The connection goes back to the pool on both the success and the failure path
                 await connection.CloseAsync();
+#if NET8_0_OR_GREATER
+                await connection.DisposeAsync();
+#else
                 connection.Dispose();
+#endif
             }
         }
 
@@ -627,16 +687,25 @@ namespace RDFSharp.Extensions.Firebird
                 await connection.OpenAsync();
 
                 //The command text and parameters depend on which CSPOL accessors are given
-                using (FbCommand selectCommand = new FbCommand { Connection = connection, CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (FbCommand selectCommand = connection.CreateCommand())
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //Composes the WHERE clause so that only the quadruples matching the given accessors are read
                     PrepareSelectDeleteCommand(selectCommand, "SELECT TripleFlavor, Context, Subject, Predicate, Object FROM Quadruples", c, s, p, o, l);
 
                     //The reader streams the matching rows without loading them all in memory first
+#if NET8_0_OR_GREATER
+                    await
+#endif
                     using (FbDataReader quadruplesReader = await selectCommand.ExecuteReaderAsync())
                     {
                         //Every row is turned back into the RDF quadruple it was stored from
-                        while (quadruplesReader.Read())
+                        while (await quadruplesReader.ReadAsync())
                             selectedQuadruples.Add(RDFStoreUtilities.ParseQuadruple(quadruplesReader));
                     }
                 }
@@ -650,7 +719,11 @@ namespace RDFSharp.Extensions.Firebird
             {
                 //The connection goes back to the pool on both the success and the failure path
                 await connection.CloseAsync();
+#if NET8_0_OR_GREATER
+                await connection.DisposeAsync();
+#else
                 connection.Dispose();
+#endif
             }
 
             return selectedQuadruples;
@@ -669,8 +742,14 @@ namespace RDFSharp.Extensions.Firebird
                 await connection.OpenAsync();
 
                 //The count spans every context since the store is a single table of quadruples
-                using (FbCommand selectCommand = new FbCommand("SELECT COUNT(*) FROM Quadruples", connection) { CommandTimeout = Options.SelectTimeout })
+#if NET8_0_OR_GREATER
+                await
+#endif
+                using (FbCommand selectCommand = new FbCommand("SELECT COUNT(*) FROM Quadruples", connection))
                 {
+                    //A stalled read is abandoned once the select timeout of the store options expires
+                    selectCommand.CommandTimeout = Options.SelectTimeout;
+
                     //The scalar is the number of rows of the Quadruples table
                     long quadruplesCount = long.Parse((await selectCommand.ExecuteScalarAsync(CancellationToken.None)).ToString());
 
@@ -685,7 +764,11 @@ namespace RDFSharp.Extensions.Firebird
             {
                 //The connection goes back to the pool on both the success and the failure path
                 await connection.CloseAsync();
+#if NET8_0_OR_GREATER
+                await connection.DisposeAsync();
+#else
                 connection.Dispose();
+#endif
             }
         }
         #endregion
@@ -694,7 +777,7 @@ namespace RDFSharp.Extensions.Firebird
         /// <summary>
         /// Composes the WHERE clause and the parameters of a select or delete command from the given CSPOL accessors
         /// </summary>
-        private void PrepareSelectDeleteCommand(FbCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
+        private static void PrepareSelectDeleteCommand(FbCommand command, string baseSql, RDFContext c, RDFResource s, RDFResource p, RDFResource o, RDFLiteral l)
         {
             //Collects one condition per given accessor so that unset accessors act as wildcards
             List<string> conditions = new List<string>();

@@ -188,14 +188,23 @@ namespace RDFSharp.Extensions.Neo4j
         /// <summary>
         /// Asynchronously disposes the Neo4j store (IAsyncDisposable)
         /// </summary>
-        ValueTask IAsyncDisposable.DisposeAsync()
+        async ValueTask IAsyncDisposable.DisposeAsync()
         {
-            //The driver disposal is synchronous: the async contract is served by the same release as Dispose
+            //A store already disposed has no driver left to close
+            if (Driver != null)
+            {
+                //Closes the pooled connections to the Neo4j server without blocking the caller's thread
+                await Driver.DisposeAsync();
+
+                //The closed driver must not be closed a second time by the synchronous release below
+                Driver = null;
+            }
+
+            //Drops the server details and marks the store as released
             Dispose(true);
 
             //Disposal already ran, so the collector can skip the finalizer
             GC.SuppressFinalize(this);
-            return ValueTask.CompletedTask;
         }
 #endif
 
@@ -344,6 +353,9 @@ namespace RDFSharp.Extensions.Neo4j
             (string query, Dictionary<string, object> parameters) neo4jQuery = BuildCypherMatchQuery(RemoveAction, c, s, p, o, l);
 
             //The session works on the store's database and goes back to the driver's pool at the end of the removal
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (IAsyncSession neo4jSession = Driver.AsyncSession(ssn => ssn.WithDatabase(DatabaseName)))
             {
                 try
@@ -392,6 +404,9 @@ namespace RDFSharp.Extensions.Neo4j
         public override async Task ClearQuadruplesAsync()
         {
             //The session works on the store's database and goes back to the driver's pool at the end of the clear
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (IAsyncSession neo4jSession = Driver.AsyncSession(ssn => ssn.WithDatabase(DatabaseName)))
             {
                 try
@@ -433,6 +448,9 @@ namespace RDFSharp.Extensions.Neo4j
                 (RDFResource)quadruple.Subject, (RDFResource)quadruple.Predicate, quadruple.Object as RDFResource, quadruple.Object as RDFLiteral);
 
             //The session works on the store's database and goes back to the driver's pool at the end of the lookup
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (IAsyncSession neo4jSession = Driver.AsyncSession(ssn => ssn.WithDatabase(DatabaseName)))
             {
                 try
@@ -489,6 +507,9 @@ namespace RDFSharp.Extensions.Neo4j
             (string query, Dictionary<string, object> parameters) selectQuery = BuildCypherMatchQuery(SelectAction, c, s, p, o, l);
 
             //The session works on the store's database and goes back to the driver's pool at the end of the selection
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (IAsyncSession neo4jSession = Driver.AsyncSession(ssn => ssn.WithDatabase(DatabaseName)))
             {
                 try
@@ -558,6 +579,9 @@ namespace RDFSharp.Extensions.Neo4j
         private async Task<long> GetQuadruplesCountAsync()
         {
             //The session works on the store's database and goes back to the driver's pool at the end of the count
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (IAsyncSession neo4jSession = Driver.AsyncSession(ssn => ssn.WithDatabase(DatabaseName)))
             {
                 //Any failure of the count is reported as -1 rather than as an exception
@@ -628,6 +652,9 @@ namespace RDFSharp.Extensions.Neo4j
         private async Task MergeRowsAsync(List<Dictionary<string, object>> spoRows, List<Dictionary<string, object>> splRows)
         {
             //The session works on the store's database and goes back to the driver's pool at the end of the merge
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (IAsyncSession neo4jSession = Driver.AsyncSession(ssn => ssn.WithDatabase(DatabaseName)))
             {
                 try
@@ -749,6 +776,9 @@ namespace RDFSharp.Extensions.Neo4j
         private async Task InitializeStoreAsync()
         {
             //The session works on the store's database and goes back to the driver's pool at the end of the preparation
+#if NET8_0_OR_GREATER
+            await
+#endif
             using (IAsyncSession neo4jSession = Driver.AsyncSession(ssn => ssn.WithDatabase(DatabaseName)))
             {
                 try

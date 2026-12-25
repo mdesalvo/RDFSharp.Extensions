@@ -190,3 +190,8 @@ Assert.Equal(0, dynamoStore.QuadruplesCount);
 Assert.Equal(0, await dynamoStore.QuadruplesCountAsync);
 Assert.True(dynamoStore.SelectQuadruples().Count == 0);
 Assert.True(dynamoStore[null, null, null, null, null].QuadruplesCount == 0);
+
+//Dispose
+if ((object)dynamoStore is IAsyncDisposable asyncDisposableStore)
+    await asyncDisposableStore.DisposeAsync(); //Only the .NET8+ builds are asynchronously disposable
+dynamoStore.Dispose(); //Disposing an already disposed store is harmless
